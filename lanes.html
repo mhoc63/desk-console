@@ -1,0 +1,1436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Signer Lane Console (Rabby)</title>
+<!--
+  Self-contained Owner Console for evm-taker Multi-Signer Lanes & Primary Signer Top-Ups.
+  Zero external scripts, zero CDN requests, zero private keys handled.
+  Every read & write goes strictly through your chosen browser wallet provider (Rabby prioritized via EIP-6963).
+  Verified ABI selectors (re-checked on load via built-in Keccak-256):
+    owner()                    0x8da5cb5b
+    executors(address)         0x9ac2a011
+    setExecutor(address,bool)  0x1e1bff3f
+    hotExecutor()              0xcbfd30c9
+-->
+<style>
+  :root {
+    --bg: #070a10;
+    --bg-grad-1: rgba(56, 139, 253, 0.10);
+    --bg-grad-2: rgba(16, 185, 129, 0.08);
+    --surface: rgba(17, 22, 34, 0.88);
+    --surface-solid: #111622;
+    --surface-2: #171e2e;
+    --surface-3: #1e273b;
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.28);
+    --text: #f1f5f9;
+    --text-2: #94a3b8;
+    --text-3: #64748b;
+    --accent: #3b82f6;
+    --accent-2: #60a5fa;
+    --accent-glow: rgba(59, 130, 246, 0.28);
+    --rabby: #7084ff;
+    --rabby-2: #8b9bff;
+    --ok: #10b981;
+    --ok-bg: rgba(16, 185, 129, 0.13);
+    --ok-border: rgba(16, 185, 129, 0.32);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.13);
+    --warn-border: rgba(245, 158, 11, 0.34);
+    --bad: #ef4444;
+    --bad-bg: rgba(239, 68, 68, 0.14);
+    --bad-border: rgba(239, 68, 68, 0.34);
+    --bsc: #f0b90b;
+    --base: #0052ff;
+    --avax: #e84142;
+    --rh: #00c805;
+    --radius: 14px;
+    --radius-sm: 9px;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 14px/1.5 var(--sans);
+    background:
+      radial-gradient(900px 500px at 12% -10%, var(--bg-grad-1), transparent 60%),
+      radial-gradient(800px 460px at 90% -5%, var(--bg-grad-2), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .shell { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+
+  /* Top Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    backdrop-filter: blur(12px);
+    margin-bottom: 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #2563eb, #7084ff);
+    box-shadow: 0 6px 20px rgba(59, 130, 246, 0.35);
+    font-weight: 800; font-size: 16px; letter-spacing: -0.5px; color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand .subtitle { font-size: 12px; color: var(--text-2); margin-top: 1px; }
+
+  .wallet-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .wallet-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 12.5px; color: var(--text-2);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+
+  /* Buttons */
+  button {
+    font: 600 13px/1 var(--sans);
+    padding: 10px 15px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2); color: var(--text);
+    cursor: pointer; transition: all 0.15s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  button:hover:not(:disabled) { background: var(--surface-3); border-color: rgba(148,163,184,0.45); transform: translateY(-1px); }
+  button:active:not(:disabled) { transform: translateY(0); }
+  button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+  button.rabby {
+    background: linear-gradient(135deg, #6378ff, #8192ff);
+    border-color: rgba(129, 146, 255, 0.7);
+    color: #fff; box-shadow: 0 4px 16px rgba(112, 132, 255, 0.35);
+  }
+  button.rabby:hover:not(:disabled) { filter: brightness(1.08); }
+
+  button.primary {
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    border-color: rgba(96, 165, 250, 0.6);
+    color: #fff; box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+  button.success {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border-color: rgba(52, 211, 153, 0.6);
+    color: #031b11; font-weight: 700;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+  }
+  button.success:hover:not(:disabled) { filter: brightness(1.07); }
+
+  button.danger {
+    background: var(--bad-bg); border-color: var(--bad-border); color: #fca5a5;
+  }
+  button.ghost {
+    background: transparent; border-color: var(--border); color: var(--text-2);
+    padding: 6px 10px; font-size: 12px; font-weight: 500;
+  }
+  button.ghost:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
+  button.sm { padding: 7px 11px; font-size: 12px; }
+
+  /* Provider Picker Banner */
+  .provider-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+    padding: 10px 14px; margin-bottom: 18px;
+    border-radius: 12px; background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12.5px; color: var(--text-2);
+  }
+  .provider-list { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .provider-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    background: var(--surface-solid); border: 1px solid var(--border);
+    color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .provider-chip img { width: 16px; height: 16px; border-radius: 4px; }
+  .provider-chip.active {
+    background: rgba(112, 132, 255, 0.16);
+    border-color: var(--rabby); color: #fff;
+  }
+
+  /* Chain Selector Cards */
+  .chains-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px) { .chains-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 540px) { .chains-grid { grid-template-columns: 1fr; } }
+
+  .chain-card {
+    position: relative; text-align: left;
+    padding: 14px 15px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border);
+    cursor: pointer; transition: all 0.16s ease;
+    display: flex; flex-direction: column; gap: 6px;
+    color: var(--text);
+  }
+  .chain-card:hover { border-color: var(--border-strong); background: var(--surface-2); transform: translateY(-1px); }
+  .chain-card.active {
+    border-color: var(--chain-accent, var(--accent));
+    background: linear-gradient(180deg, rgba(59,130,246,0.11), var(--surface-solid));
+    box-shadow: 0 0 0 1px var(--chain-accent, var(--accent)), 0 10px 26px rgba(0,0,0,0.35);
+  }
+  .chain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .chain-name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14.5px; }
+  .chain-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .chain-meta { font-size: 12px; color: var(--text-2); display: flex; justify-content: space-between; }
+  .chain-sub { font-size: 11.5px; color: var(--text-3); }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge.ok { color: #34d399; background: var(--ok-bg); border-color: var(--ok-border); }
+  .badge.warn { color: #fbbf24; background: var(--warn-bg); border-color: var(--warn-border); }
+  .badge.bad { color: #f87171; background: var(--bad-bg); border-color: var(--bad-border); }
+  .badge.info { color: #93c5fd; background: rgba(59,130,246,0.14); border-color: rgba(59,130,246,0.32); }
+  .badge.muted { color: var(--text-2); background: var(--surface-3); border-color: var(--border); }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 820px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    padding: 14px 16px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border);
+  }
+  .kpi .k { font-size: 11.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+  .kpi .v { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .s { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+
+  /* Panels */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; margin-bottom: 16px;
+    backdrop-filter: blur(10px);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .panel-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+
+  /* Config Row */
+  .config-grid { display: grid; grid-template-columns: 1.7fr 1fr auto; gap: 12px; align-items: end; }
+  @media (max-width: 780px) { .config-grid { grid-template-columns: 1fr; } }
+  label.fld { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 5px; font-weight: 600; }
+  input[type=text], textarea {
+    width: 100%; padding: 10px 12px; border-radius: var(--radius-sm);
+    background: #0b0f18; border: 1px solid var(--border-strong);
+    color: var(--text); font: 13px/1.4 var(--mono);
+    outline: none; transition: border-color 0.15s;
+  }
+  input[type=text]:focus, textarea:focus { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(59,130,246,0.16); }
+  input[readonly] { color: var(--text-2); background: rgba(11,15,24,0.65); }
+
+  /* Banners */
+  .alert {
+    padding: 11px 14px; border-radius: 10px; font-size: 13px;
+    border: 1px solid var(--border); margin-top: 12px;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .alert.ok { background: var(--ok-bg); border-color: var(--ok-border); color: #a7f3d0; }
+  .alert.warn { background: var(--warn-bg); border-color: var(--warn-border); color: #fde68a; }
+  .alert.bad { background: var(--bad-bg); border-color: var(--bad-border); color: #fecaca; }
+  .alert.info { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.32); color: #bfdbfe; }
+
+  /* Action Bar */
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 760px) { .action-grid { grid-template-columns: 1fr; } }
+  .action-card {
+    padding: 16px; border-radius: 12px;
+    background: linear-gradient(180deg, rgba(30,39,59,0.65), rgba(17,22,34,0.85));
+    border: 1px solid var(--border);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  }
+  .action-card h3 { margin: 0; font-size: 14.5px; display: flex; align-items: center; justify-content: space-between; }
+  .action-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-2); }
+  .action-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+  /* Batch Progress */
+  .progress-wrap { margin-top: 12px; }
+  .progress-track {
+    height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    transition: width 0.25s ease;
+  }
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+
+  /* Table */
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .seg { display: inline-flex; background: #0b0f18; border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 3px; }
+  .seg button { border: none; background: transparent; padding: 6px 10px; font-size: 12px; color: var(--text-2); border-radius: 6px; }
+  .seg button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); transform: none; }
+  .seg button.active { background: var(--surface-3); color: #fff; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; background: #0b0f18; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-3); font-weight: 700;
+    border-bottom: 1px solid var(--border); background: rgba(23,30,46,0.75);
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(148,163,184,0.08); vertical-align: middle; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(59,130,246,0.04); }
+  tr.dim td { opacity: 0.45; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--mono); }
+  .addr-cell { display: inline-flex; align-items: center; gap: 7px; }
+  .addr-link { color: var(--text); text-decoration: none; font-family: var(--mono); font-size: 12.5px; }
+  .addr-link:hover { color: var(--accent-2); text-decoration: underline; }
+  .mini-bar { width: 88px; height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .mini-bar > i { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+  .mini-bar.low > i { background: var(--warn); }
+  .mini-bar.zero > i { background: var(--bad); }
+
+  input[type=checkbox] {
+    width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; vertical-align: middle;
+  }
+
+  /* Primary signer quick strip */
+  .primary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (max-width: 760px) { .primary-grid { grid-template-columns: 1fr; } }
+  .primary-card {
+    padding: 13px 14px; border-radius: 11px; background: #0b0f18; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+
+  /* Log */
+  details.drawer summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text-2); user-select: none; }
+  details.drawer summary:hover { color: var(--text); }
+  #log {
+    margin-top: 10px; padding: 12px; border-radius: 10px;
+    background: #06090f; border: 1px solid var(--border);
+    font: 12px/1.55 var(--mono); color: #cbd5e1;
+    max-height: 240px; overflow: auto; white-space: pre-wrap;
+  }
+  .footer-meta {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--text-3);
+    margin-top: 14px;
+  }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 50;
+    padding: 10px 14px; border-radius: 10px;
+    background: #0f172a; border: 1px solid var(--ok-border); color: #d1fae5;
+    font-size: 13px; font-weight: 600; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">⚡</div>
+      <div>
+        <h1>Multi-Signer Lane Console</h1>
+        <div class="subtitle">32 public lane EOAs · Rabby EIP-6963 native · Pre-tx simulation · Zero private keys</div>
+      </div>
+    </div>
+    <div class="wallet-controls">
+      <div class="wallet-pill" id="netPill"><span class="dot" id="netDot"></span><span id="netLabel">Not connected</span></div>
+      <div class="wallet-pill" id="acctPill"><span class="dot" id="acctDot"></span><span id="acctLabel" class="mono">No wallet</span></div>
+      <button id="connectBtn" class="rabby">Connect Rabby</button>
+    </div>
+  </header>
+
+  <!-- DETECTED WALLET PROVIDERS (solves Brave Wallet vs Rabby collision) -->
+  <div class="provider-bar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <strong style="color:var(--text)">Wallet Provider:</strong>
+      <div class="provider-list" id="providerList">
+        <span class="badge muted">Scanning EIP-6963 extensions…</span>
+      </div>
+    </div>
+    <div id="ownerStatusWrap"><span class="badge muted">Expected owner: 0xf64C…E895</span></div>
+  </div>
+
+  <!-- 4 CHAIN CARDS (zero paste needed) -->
+  <section class="chains-grid" id="chainsGrid"></section>
+
+  <!-- KPI STRIP -->
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="k">Selected Lanes</div>
+      <div class="v" id="kpiSelected">8 / 8</div>
+      <div class="s" id="kpiSelectedSub">8 public lane EOAs</div>
+    </div>
+    <div class="kpi">
+      <div class="k">Authorized On-Chain</div>
+      <div class="v" id="kpiAuth">—</div>
+      <div class="s" id="kpiAuthSub">Connect wallet & refresh</div>
+    </div>
+    <div class="kpi">
+      <div class="k">Total Gas Needed</div>
+      <div class="v" id="kpiCost">—</div>
+      <div class="s" id="kpiWalletBal">Wallet balance: —</div>
+    </div>
+    <div class="kpi">
+      <div class="k">Ready for Go-Live</div>
+      <div class="v" id="kpiReady">—</div>
+      <div class="s" id="kpiReadySub">Authorized + funded ≥ floor</div>
+    </div>
+  </section>
+
+  <!-- CHAIN CONFIG + ACTIONS -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">
+        <span id="activeChainTitle">BNB Smart Chain</span>
+        <span class="badge info" id="versionBadge">Unchecked</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="switchNetBtn" class="sm">Switch Network in Wallet</button>
+        <button id="refreshBtn" class="sm">Refresh On-Chain State</button>
+        <button id="copyReceiptBtn" class="sm">Copy Ready Status</button>
+      </div>
+    </div>
+
+    <div class="config-grid">
+      <div>
+        <label class="fld" for="executorInput">Executor Contract (<span id="executorHint">V1 live executor</span>)</label>
+        <input id="executorInput" type="text" spellcheck="false" autocomplete="off">
+      </div>
+      <div>
+        <label class="fld" for="targetInput">Gas Target per Lane (<span id="targetUnit">BNB</span> · boot floor <span id="floorUnit">0.005</span>)</label>
+        <input id="targetInput" type="text" inputmode="decimal" autocomplete="off">
+      </div>
+      <div style="display:flex;gap:8px">
+        <button id="baseVerToggle" class="sm" hidden>Use V1</button>
+      </div>
+    </div>
+
+    <div id="topAlert"></div>
+
+    <!-- TWO STEP ACTION CARDS -->
+    <div class="action-grid" style="margin-top:16px">
+      <div class="action-card">
+        <div>
+          <h3>
+            <span>Step 1 · Authorize Lanes</span>
+            <span class="badge muted mono">setExecutor(lane, true)</span>
+          </h3>
+          <p>Simulates each call with <span class="mono">eth_call</span> first, skips lanes already <span class="mono">true</span>, and verifies on-chain after confirmation. Requires owner wallet <span class="mono">0xf64C…E895</span>.</p>
+        </div>
+        <div class="action-foot">
+          <span class="mono" style="font-size:12.5px;color:var(--text-2)" id="step1Summary">Connect wallet to read status</span>
+          <div style="display:flex;gap:8px">
+            <button id="stopBtn" class="danger sm" hidden>Stop Batch</button>
+            <button id="step1Btn" class="primary" disabled>Authorize Selected Lanes</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-card">
+        <div>
+          <h3>
+            <span>Step 2 · Fund Lane Gas</span>
+            <span class="badge muted mono">target − balance</span>
+          </h3>
+          <p>Tops up only selected lanes below your target. Never double-funds; re-reads each lane balance immediately before prompting Rabby.</p>
+        </div>
+        <div class="action-foot">
+          <span class="mono" style="font-size:12.5px;color:var(--text-2)" id="step2Summary">Total: —</span>
+          <button id="step2Btn" class="success" disabled>Fund Selected Lanes</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap" hidden>
+      <div class="progress-label">
+        <span id="progressText">Working…</span>
+        <span id="progressPct" class="mono">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <!-- LANES TABLE -->
+    <div class="toolbar" style="margin-top:16px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <strong style="font-size:13.5px">Staged Secondary Signer Lanes</strong>
+        <div class="seg">
+          <button type="button" id="selAllBtn" class="active">All 8</button>
+          <button type="button" id="sel4Btn">First 4</button>
+          <button type="button" id="selNoneBtn">None</button>
+        </div>
+      </div>
+      <span class="mono" style="font-size:12px;color:var(--text-3)" id="keysPathLabel"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px"><input type="checkbox" id="chkAll" checked aria-label="Select all lanes"></th>
+            <th style="width:46px">#</th>
+            <th>Lane Public Address (EOA)</th>
+            <th>executors(lane)</th>
+            <th class="num">Current Balance</th>
+            <th class="num">Top-Up Needed</th>
+            <th class="num">Nonce</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="lanesTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- BONUS: PRIMARY SIGNER GAS RUNWAY TOP-UP -->
+  <section class="panel">
+    <details class="drawer">
+      <summary>Optional · Primary Hot Signer Gas Top-Ups (Avalanche &amp; BSC)</summary>
+      <p style="font-size:12.5px;color:var(--text-2);margin:8px 0 12px">
+        Separate from the secondary lanes above: top up the primary trading signers directly from Rabby if their gas runway is under 1 day.
+      </p>
+      <div class="primary-grid">
+        <div class="primary-card">
+          <div>
+            <div style="font-weight:700;font-size:13.5px">Avalanche Primary Signer <span class="badge muted">Primary EOA</span></div>
+            <div class="mono" style="font-size:12px;color:var(--text-2);margin-top:2px">0x305f0b04722528ac87bf4adbca20a975f7e6e94c</div>
+            <div style="font-size:12px;color:var(--text-3);margin-top:3px">Live balance: <span id="avaxPrimBal" class="mono">—</span></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input id="avaxPrimAmt" type="text" value="5" style="width:74px;padding:7px 9px" inputmode="decimal">
+            <button id="avaxPrimSend" class="sm primary">Send AVAX</button>
+          </div>
+        </div>
+        <div class="primary-card">
+          <div>
+            <div style="font-weight:700;font-size:13.5px">BSC Primary Signer <span class="badge muted">Primary EOA</span></div>
+            <div class="mono" style="font-size:12px;color:var(--text-2);margin-top:2px">0xd5d641cba44cdd9c8754ac6d4d9e936a8219fcf0</div>
+            <div style="font-size:12px;color:var(--text-3);margin-top:3px">Live balance: <span id="bscPrimBal" class="mono">—</span></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input id="bscPrimAmt" type="text" value="0.5" style="width:74px;padding:7px 9px" inputmode="decimal">
+            <button id="bscPrimSend" class="sm primary">Send BNB</button>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- AUDIT LOG -->
+  <section class="panel">
+    <details class="drawer" open>
+      <summary>Live Audit Log &amp; On-Chain Verification</summary>
+      <div id="log" aria-live="polite"></div>
+    </details>
+    <div class="footer-meta">
+      <div>ABI Keccak-256 self-check: <span id="abiBadge" class="badge warn">verifying…</span></div>
+      <div>No private keys · All reads &amp; tx prompts go exclusively through your selected wallet provider</div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast">Copied</div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- Verified Desk Config (exact public addresses from repo JSONs)
+const EXPECTED_OWNER = "0xf64C86a778B4A398a0e08565e2A77C91c88cE895";
+const PRIMARY_SIGNERS = {
+  avax: { chain: "avalanche", addr: "0x305f0b04722528ac87bf4adbca20a975f7e6e94c", unit: "AVAX" },
+  bsc:  { chain: "bsc",       addr: "0xd5d641cba44cdd9c8754ac6d4d9e936a8219fcf0", unit: "BNB"  },
+};
+
+const CHAINS = {
+  bsc: {
+    key: "bsc", id: 56, hex: "0x38", name: "BNB Smart Chain", shortName: "BSC",
+    native: "BNB", nativeName: "BNB", color: "#f0b90b",
+    priorityBadge: { cls: "ok", text: "#1 ROI · READY NOW" },
+    summary: "V1 executor · ready now",
+    v1: "0x79cff7a8923e897ca52d44cbb76e2e67e78f9297",
+    needsV2: false, floor: "0.005", suggested: "0.05",
+    keysPath: "BSC · chainId 56 · V1 Executor",
+    rpcUrls: ["https://bsc-dataseed.binance.org"],
+    explorer: "https://bscscan.com",
+    lanes: [
+      "0xC9dBEdf90aBcd8C46501C9FA2230a14b2c5dA4b1",
+      "0x15a3A4F37B9866bF7Df61Eb2148Db3f7c5751100",
+      "0x31a32D5641f023CBDB1A89c01C234F4B87e11B81",
+      "0xed1Ce30A3a213222c5e4A1b43Ed7bD2D5078b109",
+      "0x93a2501077DcACb9B01Ba65A31Cb918e0BfDfE39",
+      "0xE966d261a63069c35D7887724744f9B637Dc7421",
+      "0x047A9Ab867bD8E869f0be42CC9Bed8b2e7a8B309",
+      "0x2a4F9ab0CF6700FaA3C5ef9396425805e038fCd8"
+    ]
+  },
+  avalanche: {
+    key: "avalanche", id: 43114, hex: "0xa86a", name: "Avalanche C-Chain", shortName: "Avalanche",
+    native: "AVAX", nativeName: "Avalanche", color: "#e84142",
+    priorityBadge: { cls: "ok", text: "READY NOW" },
+    summary: "V1 executor · ready now",
+    v1: "0x0013b4ffcacfb8a94316b2e23e8653a1ac96890e",
+    needsV2: false, floor: "0.15", suggested: "1.0",
+    keysPath: "Avalanche · chainId 43114 · V1 Executor",
+    rpcUrls: ["https://api.avax.network/ext/bc/C/rpc"],
+    explorer: "https://snowtrace.io",
+    lanes: [
+      "0x8B7e7Ccaf401ed2d06bb9196416520a074BB65F8",
+      "0xeCc5BaEDeDDFEA74c6B2CE0abA29D88164a92D9D",
+      "0x53D0433E2A7ebe7f8C47B493d2bc5B0FED0a6Ec2",
+      "0x910e3B5BE9b0F45D2FadA93134c13d6da2c6983e",
+      "0x072aAe96865E4A1721673735713f538CCab44978",
+      "0xDF8a20aB510049bBE8Cf29a9C88E720c332D7747",
+      "0xfE8a04496773D29D6b62EA2eF64603Ab20049Ef5",
+      "0x174c11877B2abFB78316ff53D4c270bd7F199c75"
+    ]
+  },
+  robinhood: {
+    key: "robinhood", id: 4663, hex: "0x1237", name: "Robinhood Chain", shortName: "Robinhood",
+    native: "ETH", nativeName: "Ether", color: "#00c805",
+    priorityBadge: { cls: "ok", text: "READY NOW" },
+    summary: "Orbit V1 executor · ready now",
+    v1: "0x3d5fdfdcc678115d3432742260ddc836385f310f",
+    needsV2: false, floor: "0.0005", suggested: "0.002",
+    keysPath: "Robinhood · chainId 4663 · Orbit V1",
+    rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"],
+    explorer: "https://robinhoodchain.blockscout.com",
+    lanes: [
+      "0x4Dcf2f3236C1AB01C499becC2f516E5B008f12f8",
+      "0x5eF101AdC42A727CB1633f0Fef4c64BB07297B91",
+      "0x5Ce751F118D514a7c5C06bEbc3a07fD7128a88Df",
+      "0x04CF1742829B59058bBe463F18Cf6f6FD51C8a5C",
+      "0xE7fA0eEbCE866dF19e6a1040e4DE5fA80Eb96D68",
+      "0xc77C46B3E4BEf973A5A43f4c0E51D5373C7ef0dC",
+      "0x4C84993FBeE1aC95f9d928bbd88A2238f07d3b72",
+      "0xe10042b1A5c5fa06B9ace52F94Ce34A3DEe031a8"
+    ]
+  },
+  base: {
+    key: "base", id: 8453, hex: "0x2105", name: "Base", shortName: "Base",
+    native: "ETH", nativeName: "Ether", color: "#3b82f6",
+    priorityBadge: { cls: "warn", text: "NEEDS V2 ADDR" },
+    summary: "Paste deployed V2 address for lanes=on",
+    v1: "0x43201e7fbd48e2943b01f015b169841210fc4698",
+    needsV2: true, floor: "0.01", suggested: "0.01",
+    keysPath: "Base · chainId 8453 · Compact V2",
+    rpcUrls: ["https://mainnet.base.org"],
+    explorer: "https://basescan.org",
+    lanes: [
+      "0xF008F33c516478e1e52Da1BBb7951f918cDb93A4",
+      "0x4815b51736597b37f272421fE458022664987517",
+      "0x10434D6715672abB5DDc8E09C977722Ca2456029",
+      "0x1aA661d444B5940C155cc08d5Da8fe7d2d519EC6",
+      "0x4adF7B5cD349313A75254b4c18075e3dd422C2A1",
+      "0x64929DFF1C2EEeFf41bE49F444431Dc5576BD668",
+      "0x23DCBa32B64be7fE20DA27c6d3BC897C6377b614",
+      "0x71036A6825a9Fd834d41Ea3914F5F7e597051a52"
+    ]
+  }
+};
+const SIG = { owner: "owner()", executors: "executors(address)", setExecutor: "setExecutor(address,bool)", hotExecutor: "hotExecutor()" };
+const SEL = { owner: "0x8da5cb5b", executors: "0x9ac2a011", setExecutor: "0x1e1bff3f", hotExecutor: "0xcbfd30c9" };
+
+// ---------------------------------------------------------------- Keccak-256 (Ethereum padding, zero dependencies)
+const M64 = (1n << 64n) - 1n;
+const RC = [
+  "0x1","0x8082","0x800000000000808a","0x8000000080008000","0x808b","0x80000001","0x8000000080008081",
+  "0x8000000000008009","0x8a","0x88","0x80008009","0x8000000a","0x8000808b","0x800000000000008b",
+  "0x8000000000008089","0x8000000000008003","0x8000000000008002","0x8000000000000080","0x800a",
+  "0x800000008000000a","0x8000000080008081","0x8000000000008080","0x80000001","0x8000000080008008"
+].map(BigInt);
+const ROT = [[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
+const rol = (v, n) => n === 0 ? v : ((v << BigInt(n)) | (v >> BigInt(64 - n))) & M64;
+function keccakF(a) {
+  for (const rc of RC) {
+    const c = [0,1,2,3,4].map(x => a[x] ^ a[x+5] ^ a[x+10] ^ a[x+15] ^ a[x+20]);
+    const d = [0,1,2,3,4].map(x => c[(x+4)%5] ^ rol(c[(x+1)%5], 1));
+    for (let i = 0; i < 25; i++) a[i] ^= d[i % 5];
+    const b = new Array(25).fill(0n);
+    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) b[y + 5*((2*x + 3*y) % 5)] = rol(a[x + 5*y], ROT[x][y]);
+    for (let i = 0; i < 25; i++) { const x = i % 5, y = (i / 5) | 0; a[i] = b[i] ^ ((~b[(x+1)%5 + 5*y] & M64) & b[(x+2)%5 + 5*y]); }
+    a[0] ^= rc;
+  }
+  return a;
+}
+function keccak256(bytes) {
+  const rate = 136, len = bytes.length, pad = rate - (len % rate);
+  const msg = new Uint8Array(len + pad); msg.set(bytes); msg[len] ^= 0x01; msg[msg.length - 1] ^= 0x80;
+  let st = new Array(25).fill(0n);
+  for (let off = 0; off < msg.length; off += rate) {
+    for (let i = 0; i < rate / 8; i++) { let w = 0n; for (let j = 7; j >= 0; j--) w = (w << 8n) | BigInt(msg[off + 8*i + j]); st[i] ^= w; }
+    st = keccakF(st);
+  }
+  let hex = "";
+  for (let i = 0; i < 4; i++) { let w = st[i]; for (let j = 0; j < 8; j++) { hex += Number(w & 0xffn).toString(16).padStart(2, "0"); w >>= 8n; } }
+  return hex;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const selectorOf = sig => "0x" + keccak256(utf8(sig)).slice(0, 8);
+function toChecksum(addr) {
+  const a = addr.toLowerCase().replace(/^0x/, ""), h = keccak256(utf8(a));
+  let out = "0x";
+  for (let i = 0; i < 40; i++) out += parseInt(h[i], 16) >= 8 ? a[i].toUpperCase() : a[i];
+  return out;
+}
+const isAddr = a => /^0x[0-9a-fA-F]{40}$/.test(a);
+const checksumOk = a => { const b = a.slice(2); return b === b.toLowerCase() || b === b.toUpperCase() || toChecksum(a) === a; };
+const short = a => a ? a.slice(0, 8) + "…" + a.slice(-6) : "—";
+const pad32 = h => h.replace(/^0x/, "").toLowerCase().padStart(64, "0");
+const hexQ = n => "0x" + n.toString(16);
+
+function parseUnits(s) {
+  s = String(s).trim();
+  if (!/^\d+(\.\d{0,18})?$/.test(s)) throw new Error("Enter a valid decimal amount (max 18 decimals)");
+  const [w, f = ""] = s.split(".");
+  return BigInt(w) * 10n ** 18n + BigInt((f + "0".repeat(18)).slice(0, 18));
+}
+function fmt(wei, dp = 5) {
+  const neg = wei < 0n; if (neg) wei = -wei;
+  const w = wei / 10n ** 18n;
+  const f = (wei % 10n ** 18n).toString().padStart(18, "0").slice(0, dp).replace(/0+$/, "");
+  return (neg ? "-" : "") + w.toString() + (f ? "." + f : "");
+}
+
+// ---------------------------------------------------------------- State
+const $ = id => document.getElementById(id);
+const S = {
+  abiOk: false,
+  providers: [],         // EIP-6963 + legacy providers
+  selectedProvider: null,
+  account: null,
+  walletChainHex: null,
+  walletBal: null,
+  chainKey: "bsc",
+  baseUseV1: false,
+  executorByChain: { bsc: CHAINS.bsc.v1, avalanche: CHAINS.avalanche.v1, robinhood: CHAINS.robinhood.v1, base: "" },
+  targetByChain: { bsc: CHAINS.bsc.suggested, avalanche: CHAINS.avalanche.suggested, robinhood: CHAINS.robinhood.suggested, base: CHAINS.base.suggested },
+  selectedByChain: {
+    bsc: new Set([0,1,2,3,4,5,6,7]),
+    avalanche: new Set([0,1,2,3,4,5,6,7]),
+    robinhood: new Set([0,1,2,3,4,5,6,7]),
+    base: new Set([0,1,2,3,4,5,6,7]),
+  },
+  owner: null,
+  version: null,
+  rows: [],       // { idx, lane, isEx, bal, nonce, statusText, statusCls }
+  busy: false,
+  cancelRequested: false,
+};
+
+function cfg() { return CHAINS[S.chainKey]; }
+function log(msg) {
+  const t = new Date().toISOString().slice(11, 19);
+  $("log").textContent += `[${t}] ${msg}\n`;
+  $("log").scrollTop = 1e9;
+}
+function toast(msg) {
+  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+function setAlert(cls, html) {
+  $("topAlert").innerHTML = html ? `<div class="alert ${cls}">${html}</div>` : "";
+}
+function activeEth() {
+  return S.selectedProvider ? S.selectedProvider.provider : window.ethereum;
+}
+async function rpc(method, params = []) {
+  const p = activeEth();
+  if (!p) throw new Error("No wallet detected. Open over http://127.0.0.1 in Brave with Rabby enabled.");
+  return p.request({ method, params });
+}
+
+// ---------------------------------------------------------------- EIP-6963 Rabby-First Discovery
+function scoreProvider(info, prov) {
+  const name = ((info && info.name) || "").toLowerCase();
+  const rdns = ((info && info.rdns) || "").toLowerCase();
+  if (rdns === "io.rabby" || name.includes("rabby") || (prov && prov.isRabby)) return 100;
+  if (rdns === "io.metamask" || (name.includes("metamask") && !name.includes("brave"))) return 60;
+  if (name.includes("brave") || (prov && prov.isBraveWallet)) return 20;
+  return 40;
+}
+
+function registerProvider(entry) {
+  const exists = S.providers.find(x => x.provider === entry.provider || (entry.rdns && x.rdns === entry.rdns));
+  if (exists) return;
+  S.providers.push(entry);
+  S.providers.sort((a, b) => b.score - a.score);
+  if (!S.selectedProvider || entry.score > S.selectedProvider.score) {
+    selectProvider(entry, true);
+  } else {
+    renderProviders();
+  }
+}
+
+function selectProvider(entry, silent) {
+  S.selectedProvider = entry;
+  S.account = null; S.walletChainHex = null; S.walletBal = null; S.rows = []; S.owner = null;
+  if (entry && entry.provider && entry.provider.on && !entry._bound) {
+    entry._bound = true;
+    entry.provider.on("accountsChanged", accts => {
+      if (S.selectedProvider !== entry) return;
+      S.account = (accts && accts[0]) ? accts[0].toLowerCase() : null;
+      S.rows = []; renderAll();
+      if (S.account) { log(`Wallet account changed -> ${toChecksum(S.account)}`); guarded(() => refreshChainState(true)); }
+    });
+    entry.provider.on("chainChanged", hex => {
+      if (S.selectedProvider !== entry) return;
+      S.walletChainHex = String(hex).toLowerCase();
+      renderHeader();
+    });
+  }
+  renderProviders();
+  renderHeader();
+  if (!silent && entry) log(`Selected wallet provider: ${entry.name}`);
+}
+
+function discoverProviders() {
+  window.addEventListener("eip6963:announceProvider", ev => {
+    const d = ev.detail;
+    if (!d || !d.provider) return;
+    registerProvider({
+      name: d.info.name || "Injected Wallet",
+      rdns: d.info.rdns || "",
+      icon: d.info.icon || "",
+      provider: d.provider,
+      score: scoreProvider(d.info, d.provider),
+    });
+  });
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+  // Legacy window.ethereum fallback (after short tick so EIP-6963 providers register first)
+  setTimeout(() => {
+    if (window.ethereum) {
+      const list = Array.isArray(window.ethereum.providers) ? window.ethereum.providers : [window.ethereum];
+      for (const prov of list) {
+        const name = prov.isRabby ? "Rabby Wallet" : prov.isBraveWallet ? "Brave Wallet" : prov.isMetaMask ? "MetaMask" : "Injected Wallet";
+        registerProvider({ name, rdns: prov.isRabby ? "io.rabby" : "", icon: "", provider: prov, score: scoreProvider({ name }, prov) });
+      }
+    }
+    renderProviders();
+  }, 180);
+}
+
+function renderProviders() {
+  const el = $("providerList");
+  if (!S.providers.length) {
+    el.innerHTML = `<span class="badge bad">No wallet injected — open over http://127.0.0.1 (not file://) with Rabby enabled</span>`;
+    $("connectBtn").textContent = "Connect Wallet";
+    return;
+  }
+  el.innerHTML = "";
+  for (const p of S.providers) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "provider-chip" + (S.selectedProvider === p ? " active" : "");
+    btn.innerHTML = (p.icon ? `<img src="${p.icon}" alt="">` : "") + `<span>${p.name}</span>`;
+    btn.onclick = () => selectProvider(p, false);
+    el.appendChild(btn);
+  }
+  $("connectBtn").textContent = S.account ? `Reconnect ${S.selectedProvider.name}` : `Connect ${S.selectedProvider.name}`;
+}
+
+// ---------------------------------------------------------------- Chain Cards & UI
+function renderChainCards() {
+  const grid = $("chainsGrid");
+  grid.innerHTML = "";
+  for (const key of ["bsc", "avalanche", "robinhood", "base"]) {
+    const c = CHAINS[key];
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "chain-card" + (S.chainKey === key ? " active" : "");
+    card.style.setProperty("--chain-accent", c.color);
+    card.innerHTML = `
+      <div class="chain-head">
+        <div class="chain-name"><span class="chain-dot" style="background:${c.color}"></span>${c.shortName}</div>
+        <span class="badge ${c.priorityBadge.cls}">${c.priorityBadge.text}</span>
+      </div>
+      <div class="chain-meta">
+        <span>8 lanes · ${c.suggested} ${c.native}/lane</span>
+        <span class="mono">id ${c.id}</span>
+      </div>
+      <div class="chain-sub">${c.summary}</div>
+    `;
+    card.onclick = () => {
+      if (S.busy) return;
+      S.chainKey = key;
+      S.rows = []; S.owner = null; S.version = null; S.walletBal = null;
+      syncInputsFromChain();
+      renderAll();
+      if (S.account) guarded(() => refreshChainState(false));
+    };
+    grid.appendChild(card);
+  }
+}
+
+function syncInputsFromChain() {
+  const c = cfg();
+  $("activeChainTitle").textContent = c.name;
+  $("targetUnit").textContent = c.native;
+  $("floorUnit").textContent = `${c.floor} ${c.native}`;
+  $("targetInput").value = S.targetByChain[c.key];
+  $("keysPathLabel").textContent = c.keysPath;
+
+  const isBase = c.key === "base";
+  $("baseVerToggle").hidden = !isBase;
+  if (isBase && !S.baseUseV1) {
+    $("executorInput").readOnly = false;
+    $("executorInput").placeholder = "Paste deployed Base V2 compact executor address (0x…)";
+    $("executorInput").value = S.executorByChain.base || "";
+    $("executorHint").textContent = "Compact V2 required for lanes=on";
+    $("baseVerToggle").textContent = "Switch to V1";
+  } else {
+    $("executorInput").readOnly = true;
+    $("executorInput").value = toChecksum(c.v1);
+    S.executorByChain[c.key] = c.v1;
+    $("executorHint").textContent = isBase ? "V1 (shadow only; lanes=on needs V2)" : "Verified live V1 executor";
+    $("baseVerToggle").textContent = "Use V2 Address";
+  }
+  updateSelectionButtons();
+}
+
+function updateSelectionButtons() {
+  const sel = S.selectedByChain[S.chainKey];
+  $("selAllBtn").classList.toggle("active", sel.size === 8);
+  $("sel4Btn").classList.toggle("active", sel.size === 4 && [0,1,2,3].every(i => sel.has(i)));
+  $("selNoneBtn").classList.toggle("active", sel.size === 0);
+  $("chkAll").checked = sel.size === 8;
+  $("chkAll").indeterminate = sel.size > 0 && sel.size < 8;
+}
+
+function renderHeader() {
+  const c = cfg();
+  if (S.account) {
+    $("acctDot").className = "dot ok";
+    $("acctLabel").textContent = short(toChecksum(S.account));
+  } else {
+    $("acctDot").className = "dot";
+    $("acctLabel").textContent = "No wallet";
+  }
+  if (!S.walletChainHex) {
+    $("netDot").className = "dot";
+    $("netLabel").textContent = "Not connected";
+  } else if (S.walletChainHex === c.hex) {
+    $("netDot").className = "dot ok";
+    $("netLabel").textContent = `${c.shortName} (${c.id})`;
+  } else {
+    $("netDot").className = "dot warn";
+    $("netLabel").textContent = `Wrong chain (${parseInt(S.walletChainHex, 16)}) · need ${c.shortName}`;
+  }
+
+  // Owner badge
+  const ow = $("ownerStatusWrap");
+  if (!S.account) {
+    ow.innerHTML = `<span class="badge muted">Expected owner: ${short(EXPECTED_OWNER)}</span>`;
+  } else if (S.owner && S.account === S.owner && S.owner === EXPECTED_OWNER.toLowerCase()) {
+    ow.innerHTML = `<span class="badge ok">Owner Verified ✓ (${short(EXPECTED_OWNER)})</span>`;
+  } else if (S.owner && S.account !== S.owner) {
+    ow.innerHTML = `<span class="badge bad">Switch Rabby to Owner ${short(toChecksum(S.owner))}</span>`;
+  } else if (S.account === EXPECTED_OWNER.toLowerCase()) {
+    ow.innerHTML = `<span class="badge ok">Connected: Desk Owner (${short(EXPECTED_OWNER)})</span>`;
+  } else {
+    ow.innerHTML = `<span class="badge warn">Connected ${short(toChecksum(S.account))} (not expected owner ${short(EXPECTED_OWNER)})</span>`;
+  }
+}
+
+function getTargetWeiSafe() {
+  try { return parseUnits($("targetInput").value); } catch { return null; }
+}
+
+function renderTableAndKpis() {
+  const c = cfg();
+  const sel = S.selectedByChain[c.key];
+  const targetWei = getTargetWeiSafe();
+  const floorWei = parseUnits(c.floor);
+  const tb = $("lanesTbody");
+  tb.innerHTML = "";
+
+  const rows = S.rows.length ? S.rows : c.lanes.map((lane, idx) => ({
+    idx, lane: lane.toLowerCase(), isEx: null, bal: null, nonce: "—", statusText: "Not read yet", statusCls: "muted"
+  }));
+
+  let selAuth = 0, selUnauth = 0, selUnder = 0, selReady = 0, totalNeed = 0n;
+  for (const r of rows) {
+    const checked = sel.has(r.idx);
+    const need = (r.bal !== null && targetWei !== null && r.bal < targetWei) ? (targetWei - r.bal) : 0n;
+    if (checked) {
+      if (r.isEx === true) selAuth++;
+      if (r.isEx === false) selUnauth++;
+      if (need > 0n) { selUnder++; totalNeed += need; }
+      if (r.isEx === true && r.bal !== null && r.bal >= floorWei) selReady++;
+    }
+
+    const tr = document.createElement("tr");
+    if (!checked) tr.className = "dim";
+
+    let balHtml = `<span style="color:var(--text-3)">—</span>`;
+    if (r.bal !== null) {
+      const denom = (targetWei && targetWei > 0n) ? targetWei : floorWei;
+      const pct = denom > 0n ? Number((r.bal * 100n) / denom) : 100;
+      const clamped = Math.max(0, Math.min(100, pct));
+      const barCls = r.bal === 0n ? "zero" : r.bal < floorWei ? "low" : "";
+      balHtml = `<span class="mono">${fmt(r.bal, 5)} ${c.native}</span><span class="mini-bar ${barCls}"><i style="width:${clamped}%"></i></span>`;
+    }
+
+    const authHtml = r.isEx === null
+      ? `<span class="badge muted">—</span>`
+      : r.isEx
+        ? `<span class="badge ok">Authorized ✓</span>`
+        : `<span class="badge bad">Not Authorized</span>`;
+
+    const cs = toChecksum(r.lane);
+    const expUrl = `${c.explorer}/address/${cs}`;
+
+    tr.innerHTML = `
+      <td><input type="checkbox" data-idx="${r.idx}" ${checked ? "checked" : ""}></td>
+      <td class="mono" style="color:var(--text-3)">#${r.idx + 1}</td>
+      <td>
+        <span class="addr-cell">
+          <a class="addr-link" href="${expUrl}" target="_blank" rel="noopener">${cs}</a>
+          <button type="button" class="ghost" data-copy="${cs}" title="Copy address">Copy</button>
+        </span>
+      </td>
+      <td>${authHtml}</td>
+      <td class="num">${balHtml}</td>
+      <td class="num mono">${r.bal === null ? "—" : (need > 0n ? "+" + fmt(need, 5) + " " + c.native : `<span style="color:var(--ok)">Funded ✓</span>`)}</td>
+      <td class="num mono" style="color:var(--text-2)">${r.nonce}</td>
+      <td><span class="badge ${r.statusCls}">${r.statusText}</span></td>
+    `;
+    tb.appendChild(tr);
+  }
+
+  tb.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.onchange = () => {
+      const idx = Number(cb.dataset.idx);
+      if (cb.checked) sel.add(idx); else sel.delete(idx);
+      updateSelectionButtons();
+      renderTableAndKpis();
+    };
+  });
+  tb.querySelectorAll('button[data-copy]').forEach(b => {
+    b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast(`Copied ${short(b.dataset.copy)}`); };
+  });
+
+  // KPIs
+  const hasData = S.rows.length > 0;
+  $("kpiSelected").textContent = `${sel.size} / 8`;
+  $("kpiSelectedSub").textContent = sel.size === 8 ? "All 8 staged lanes" : sel.size === 4 ? "First 4 staged lanes" : `${sel.size} selected`;
+  $("kpiAuth").textContent = hasData ? `${selAuth} / ${sel.size}` : "—";
+  $("kpiAuthSub").textContent = hasData ? (selUnauth === 0 ? "All selected authorized ✓" : `${selUnauth} need setExecutor()`) : "Connect Rabby & read";
+  $("kpiCost").textContent = hasData ? `${fmt(totalNeed, 5)} ${c.native}` : (targetWei ? `~${fmt(targetWei * BigInt(sel.size), 4)} ${c.native}` : "—");
+  $("kpiWalletBal").textContent = S.walletBal !== null ? `Owner wallet: ${fmt(S.walletBal, 5)} ${c.native}` : "Wallet balance: —";
+  $("kpiReady").textContent = hasData ? `${selReady} / ${sel.size}` : "—";
+  $("kpiReadySub").textContent = hasData && selReady === sel.size && sel.size > 0
+    ? "READY TO FLIP LIVE ⚡"
+    : `Floor ≥ ${c.floor} ${c.native}`;
+
+  $("versionBadge").textContent = S.version || "Not read";
+  $("versionBadge").className = "badge " + (S.version ? "info" : "muted");
+
+  // Step buttons
+  const ownerMatches = Boolean(S.account && S.owner && S.account === S.owner);
+  $("step1Summary").textContent = !hasData
+    ? "Connect Rabby to inspect on-chain flags"
+    : selUnauth === 0
+      ? `All ${sel.size} selected lanes are authorized ✓`
+      : `${selUnauth} lane(s) need setExecutor(lane, true)`;
+  $("step1Btn").textContent = selUnauth > 0 ? `Authorize ${selUnauth} Lane${selUnauth === 1 ? "" : "s"}` : "All Authorized ✓";
+  $("step1Btn").disabled = S.busy || !(S.abiOk && hasData && ownerMatches && selUnauth > 0);
+
+  $("step2Summary").textContent = !hasData
+    ? "Total: —"
+    : selUnder === 0
+      ? `All ${sel.size} selected lanes funded ≥ target ✓`
+      : `Total: ${fmt(totalNeed, 5)} ${c.native} across ${selUnder} lane(s) + gas`;
+  $("step2Btn").textContent = selUnder > 0 ? `Fund ${selUnder} Lane${selUnder === 1 ? "" : "s"} (${fmt(totalNeed, 4)} ${c.native})` : "All Funded ✓";
+  $("step2Btn").disabled = S.busy || !(S.abiOk && hasData && S.account && selUnder > 0 && targetWei !== null);
+}
+
+function renderAll() {
+  renderChainCards();
+  renderHeader();
+  renderTableAndKpis();
+}
+
+// ---------------------------------------------------------------- Network & On-Chain Reads
+async function ensureChain(chainObj) {
+  const c = chainObj || cfg();
+  const have = (await rpc("eth_chainId")).toLowerCase();
+  S.walletChainHex = have;
+  if (have === c.hex) { renderHeader(); return; }
+  log(`Switching wallet to ${c.name} (${c.hex})…`);
+  try {
+    await rpc("wallet_switchEthereumChain", [{ chainId: c.hex }]);
+  } catch (e) {
+    const code = e && (e.code === 4902 || (e.data && e.data.originalError && e.data.originalError.code === 4902)) ? 4902 : e && e.code;
+    if (code !== 4902 || !c.rpcUrls) throw new Error(`Network switch to ${c.name} refused (${e && e.message ? e.message : e})`);
+    log(`Adding ${c.name} network to wallet…`);
+    await rpc("wallet_addEthereumChain", [{
+      chainId: c.hex, chainName: c.name, rpcUrls: c.rpcUrls,
+      nativeCurrency: { name: c.nativeName, symbol: c.native, decimals: 18 },
+      blockExplorerUrls: [c.explorer]
+    }]);
+  }
+  const now = (await rpc("eth_chainId")).toLowerCase();
+  S.walletChainHex = now;
+  renderHeader();
+  if (now !== c.hex) throw new Error(`Wallet is still on chain ${parseInt(now, 16)}, expected ${c.name} (${c.id})`);
+}
+
+const ethCall = (to, data) => rpc("eth_call", [{ to, data }, "latest"]);
+async function readOwner(ex) { const r = await ethCall(ex, SEL.owner); return "0x" + r.slice(-40).toLowerCase(); }
+async function readIsExecutor(ex, lane) { return BigInt(await ethCall(ex, SEL.executors + pad32(lane))) === 1n; }
+async function readBalance(addr) { return BigInt(await rpc("eth_getBalance", [addr, "latest"])); }
+async function detectVersion(ex) {
+  const code = await rpc("eth_getCode", [ex, "latest"]);
+  if (!code || code === "0x") throw new Error(`No contract bytecode at ${toChecksum(ex)} on ${cfg().name}`);
+  try { const r = await ethCall(ex, SEL.hotExecutor); return r && r.length >= 66 ? "Compact V2" : "V1"; }
+  catch { return "V1 Executor"; }
+}
+
+async function waitReceipt(hash) {
+  for (let i = 0; i < 120; i++) {
+    const r = await rpc("eth_getTransactionReceipt", [hash]);
+    if (r) return r;
+    await new Promise(res => setTimeout(res, 1500));
+  }
+  throw new Error(`Timed out waiting for receipt of ${hash}`);
+}
+
+function getExecutorAddr() {
+  const raw = $("executorInput").value.trim();
+  if (!isAddr(raw)) throw new Error("Enter a valid 0x executor contract address first.");
+  if (!checksumOk(raw)) throw new Error("Executor address has an invalid EIP-55 checksum.");
+  return raw.toLowerCase();
+}
+
+async function refreshChainState(quiet) {
+  const c = cfg();
+  if (!S.account) {
+    const accts = await rpc("eth_requestAccounts");
+    S.account = (accts && accts[0]) ? accts[0].toLowerCase() : null;
+    if (!S.account) throw new Error("No wallet account authorized.");
+  }
+  const ex = getExecutorAddr();
+  await ensureChain(c);
+  const [ver, owner, wbal] = await Promise.all([detectVersion(ex), readOwner(ex), readBalance(S.account)]);
+  S.version = ver; S.owner = owner; S.walletBal = wbal;
+
+  const targetWei = parseUnits($("targetInput").value);
+  const floorWei = parseUnits(c.floor);
+  const rows = await Promise.all(c.lanes.map(async (laneRaw, idx) => {
+    const lane = laneRaw.toLowerCase();
+    const [isEx, bal, nl, np] = await Promise.all([
+      readIsExecutor(ex, lane), readBalance(lane),
+      rpc("eth_getTransactionCount", [lane, "latest"]),
+      rpc("eth_getTransactionCount", [lane, "pending"])
+    ]);
+    const ready = isEx && bal >= floorWei;
+    return {
+      idx, lane, isEx, bal, nonce: `${BigInt(nl)}/${BigInt(np)}`,
+      statusText: ready ? "Ready ✓" : (!isEx && bal < targetWei) ? "Auth + Gas" : !isEx ? "Needs Auth" : "Needs Gas",
+      statusCls: ready ? "ok" : "warn"
+    };
+  }));
+  S.rows = rows;
+
+  // Also refresh primary signer balance if on BSC or Avalanche
+  if (c.key === "bsc") {
+    readBalance(PRIMARY_SIGNERS.bsc.addr).then(b => { $("bscPrimBal").textContent = `${fmt(b, 5)} BNB`; }).catch(() => {});
+  } else if (c.key === "avalanche") {
+    readBalance(PRIMARY_SIGNERS.avax.addr).then(b => { $("avaxPrimBal").textContent = `${fmt(b, 5)} AVAX`; }).catch(() => {});
+  }
+
+  const warns = [];
+  if (S.account !== S.owner) warns.push(`Connected wallet ${short(toChecksum(S.account))} is NOT contract owner() ${short(toChecksum(S.owner))}. Switch to owner in Rabby to authorize.`);
+  if (targetWei < floorWei) warns.push(`Target ${fmt(targetWei, 5)} ${c.native} is below the ${c.floor} ${c.native} boot floor.`);
+  if (c.key === "base" && !ver.includes("V2")) warns.push(`Base executor ${short(toChecksum(ex))} is V1 — Base lanes=on requires the Compact V2 executor.`);
+
+  if (warns.length) setAlert("warn", warns.join("<br>"));
+  else setAlert("ok", `Verified on ${c.name} · Executor ${short(toChecksum(ex))} (${ver}) · Owner ${short(toChecksum(owner))} matched ✓`);
+
+  if (!quiet) log(`Read 8 lanes on ${c.name}: ${rows.filter(r => r.isEx).length}/8 authorized, ${rows.filter(r => r.bal >= targetWei).length}/8 funded ≥ ${fmt(targetWei, 5)} ${c.native}`);
+  renderAll();
+}
+
+// ---------------------------------------------------------------- Batch Actions
+function setProgress(show, text, pct) {
+  $("progressWrap").hidden = !show;
+  $("stopBtn").hidden = !show;
+  if (show) {
+    $("progressText").textContent = text;
+    $("progressPct").textContent = `${Math.round(pct)}%`;
+    $("progressFill").style.width = `${Math.round(pct)}%`;
+  }
+}
+
+async function guarded(fn) {
+  if (S.busy) return;
+  S.busy = true; S.cancelRequested = false;
+  renderTableAndKpis();
+  $("connectBtn").disabled = true; $("refreshBtn").disabled = true; $("switchNetBtn").disabled = true;
+  try {
+    await fn();
+  } catch (e) {
+    const msg = (e && e.message) ? e.message : String(e);
+    log(`ERROR: ${msg}`);
+    setAlert("bad", msg);
+  } finally {
+    S.busy = false; S.cancelRequested = false;
+    setProgress(false);
+    $("connectBtn").disabled = false; $("refreshBtn").disabled = false; $("switchNetBtn").disabled = false;
+    renderAll();
+  }
+}
+
+async function doConnect() {
+  if (!S.providers.length && !window.ethereum) {
+    throw new Error("No wallet detected. Open this page via http://127.0.0.1 (not file://) in Brave with Rabby enabled.");
+  }
+  const accts = await rpc("eth_requestAccounts");
+  S.account = (accts && accts[0]) ? accts[0].toLowerCase() : null;
+  if (!S.account) throw new Error("Connection cancelled in wallet.");
+  S.walletChainHex = (await rpc("eth_chainId")).toLowerCase();
+  log(`Connected ${S.selectedProvider ? S.selectedProvider.name : "Wallet"}: ${toChecksum(S.account)}`);
+  renderProviders();
+  renderHeader();
+  if (isAddr($("executorInput").value.trim())) {
+    await refreshChainState(false);
+  } else {
+    setAlert("info", `Connected ${toChecksum(S.account)}. Paste the Base V2 executor address (or click BSC / Avalanche / Robinhood above).`);
+  }
+}
+
+async function doAuthorizeBatch() {
+  await refreshChainState(true);
+  const c = cfg(), ex = getExecutorAddr(), sel = S.selectedByChain[c.key];
+  if (S.owner !== S.account) throw new Error(`Connected wallet is not owner() (${toChecksum(S.owner)})`);
+  const todo = S.rows.filter(r => sel.has(r.idx) && !r.isEx);
+  if (!todo.length) { toast("All selected lanes already authorized"); return; }
+
+  let done = 0;
+  setProgress(true, `Authorizing 0 / ${todo.length} on ${c.shortName}…`, 0);
+  for (const row of todo) {
+    if (S.cancelRequested) { log("Batch paused by user."); break; }
+    await ensureChain(c);
+    if (await readIsExecutor(ex, row.lane)) {
+      row.isEx = true; row.statusText = "Already Auth ✓"; row.statusCls = "ok";
+      done++; setProgress(true, `Authorized ${done} / ${todo.length}…`, (done / todo.length) * 100);
+      renderTableAndKpis(); continue;
+    }
+
+    const data = SEL.setExecutor + pad32(row.lane) + pad32("1");
+    row.statusText = "Simulating…"; row.statusCls = "info"; renderTableAndKpis();
+    try {
+      await rpc("eth_call", [{ from: S.account, to: ex, data }, "latest"]);
+    } catch (simErr) {
+      row.statusText = "Sim reverted"; row.statusCls = "bad"; renderTableAndKpis();
+      throw new Error(`Pre-flight eth_call simulation reverted for lane #${row.idx + 1} (${short(toChecksum(row.lane))}): ${simErr.message || simErr}`);
+    }
+
+    row.statusText = "Sign in Rabby…"; row.statusCls = "warn"; renderTableAndKpis();
+    log(`Lane #${row.idx + 1}: setExecutor(${toChecksum(row.lane)}, true)`);
+    let hash;
+    try {
+      hash = await rpc("eth_sendTransaction", [{ from: S.account, to: ex, data, value: "0x0" }]);
+    } catch (e) {
+      row.statusText = "Cancelled"; row.statusCls = "warn"; renderTableAndKpis();
+      if (e && (e.code === 4001 || String(e.message || "").toLowerCase().includes("reject"))) {
+        log("Prompt rejected in Rabby — batch stopped cleanly.");
+        break;
+      }
+      throw e;
+    }
+    row.statusText = "Confirming…"; row.statusCls = "info"; renderTableAndKpis();
+    log(`  tx sent: ${c.explorer}/tx/${hash}`);
+    const rc = await waitReceipt(hash);
+    if (rc.status !== "0x1") {
+      row.statusText = "Reverted"; row.statusCls = "bad"; renderTableAndKpis();
+      throw new Error(`Transaction reverted on-chain (${hash})`);
+    }
+    row.isEx = await readIsExecutor(ex, row.lane);
+    row.statusText = row.isEx ? "Authorized ✓" : "Check state";
+    row.statusCls = row.isEx ? "ok" : "warn";
+    done++;
+    log(`  confirmed block ${BigInt(rc.blockNumber)} · executors(lane) = ${row.isEx}`);
+    setProgress(true, `Authorized ${done} / ${todo.length} on ${c.shortName}`, (done / todo.length) * 100);
+    renderTableAndKpis();
+  }
+  await refreshChainState(true);
+  toast(`Authorized ${done}/${todo.length} lanes on ${c.shortName}`);
+}
+
+async function doFundBatch() {
+  await refreshChainState(true);
+  const c = cfg(), sel = S.selectedByChain[c.key], targetWei = parseUnits($("targetInput").value);
+  const todo = S.rows.filter(r => sel.has(r.idx) && r.bal < targetWei);
+  if (!todo.length) { toast("All selected lanes already funded"); return; }
+
+  const totalNeed = todo.reduce((s, r) => s + (targetWei - r.bal), 0n);
+  const have = await readBalance(S.account);
+  if (have < totalNeed) {
+    throw new Error(`Wallet balance ${fmt(have, 5)} ${c.native} is below required total ${fmt(totalNeed, 5)} ${c.native}`);
+  }
+
+  let done = 0;
+  setProgress(true, `Funding 0 / ${todo.length} on ${c.shortName}…`, 0);
+  for (const row of todo) {
+    if (S.cancelRequested) { log("Batch paused by user."); break; }
+    await ensureChain(c);
+    const liveBal = await readBalance(row.lane);
+    if (liveBal >= targetWei) {
+      row.bal = liveBal; row.statusText = "Funded ✓"; row.statusCls = "ok";
+      done++; setProgress(true, `Funded ${done} / ${todo.length}…`, (done / todo.length) * 100);
+      renderTableAndKpis(); continue;
+    }
+    const delta = targetWei - liveBal;
+    row.statusText = "Sign in Rabby…"; row.statusCls = "warn"; renderTableAndKpis();
+    log(`Lane #${row.idx + 1}: send ${fmt(delta, 6)} ${c.native} -> ${toChecksum(row.lane)}`);
+    let hash;
+    try {
+      hash = await rpc("eth_sendTransaction", [{ from: S.account, to: row.lane, value: hexQ(delta) }]);
+    } catch (e) {
+      row.statusText = "Cancelled"; row.statusCls = "warn"; renderTableAndKpis();
+      if (e && (e.code === 4001 || String(e.message || "").toLowerCase().includes("reject"))) {
+        log("Prompt rejected in Rabby — batch stopped cleanly.");
+        break;
+      }
+      throw e;
+    }
+    row.statusText = "Confirming…"; row.statusCls = "info"; renderTableAndKpis();
+    log(`  tx sent: ${c.explorer}/tx/${hash}`);
+    const rc = await waitReceipt(hash);
+    if (rc.status !== "0x1") {
+      row.statusText = "Failed"; row.statusCls = "bad"; renderTableAndKpis();
+      throw new Error(`Transfer failed on-chain (${hash})`);
+    }
+    row.bal = await readBalance(row.lane);
+    row.statusText = "Ready ✓"; row.statusCls = "ok";
+    done++;
+    log(`  confirmed block ${BigInt(rc.blockNumber)} · balance now ${fmt(row.bal, 5)} ${c.native}`);
+    setProgress(true, `Funded ${done} / ${todo.length} on ${c.shortName}`, (done / todo.length) * 100);
+    renderTableAndKpis();
+  }
+  await refreshChainState(true);
+  toast(`Funded ${done}/${todo.length} lanes on ${c.shortName}`);
+}
+
+async function sendPrimaryTopup(which) {
+  const item = PRIMARY_SIGNERS[which];
+  const chainObj = CHAINS[item.chain];
+  const amtWei = parseUnits($(which === "avax" ? "avaxPrimAmt" : "bscPrimAmt").value);
+  if (amtWei <= 0n) throw new Error("Top-up amount must be > 0");
+  if (!S.account) {
+    const accts = await rpc("eth_requestAccounts");
+    S.account = (accts && accts[0]) ? accts[0].toLowerCase() : null;
+  }
+  await ensureChain(chainObj);
+  log(`Primary ${chainObj.shortName} signer top-up: ${fmt(amtWei, 5)} ${item.unit} -> ${toChecksum(item.addr)}`);
+  const hash = await rpc("eth_sendTransaction", [{ from: S.account, to: item.addr, value: hexQ(amtWei) }]);
+  log(`  tx sent: ${chainObj.explorer}/tx/${hash}`);
+  const rc = await waitReceipt(hash);
+  if (rc.status !== "0x1") throw new Error(`Primary top-up failed (${hash})`);
+  const nb = await readBalance(item.addr);
+  $(which === "avax" ? "avaxPrimBal" : "bscPrimBal").textContent = `${fmt(nb, 5)} ${item.unit}`;
+  log(`  confirmed block ${BigInt(rc.blockNumber)} · primary balance now ${fmt(nb, 5)} ${item.unit}`);
+  toast(`${chainObj.shortName} primary topped up ✓`);
+}
+
+function copyStatusReceipt() {
+  const c = cfg(), ex = $("executorInput").value.trim() || "unset";
+  const sel = S.selectedByChain[c.key];
+  const floorWei = parseUnits(c.floor);
+  const authCnt = S.rows.filter(r => sel.has(r.idx) && r.isEx).length;
+  const fundCnt = S.rows.filter(r => sel.has(r.idx) && r.bal !== null && r.bal >= floorWei).length;
+  const readyCnt = S.rows.filter(r => sel.has(r.idx) && r.isEx && r.bal !== null && r.bal >= floorWei).length;
+  const txt = `${c.shortName} lanes done: ${readyCnt}/${sel.size} ready (authorized=${authCnt}/${sel.size}, funded>=${c.floor} ${c.native}=${fundCnt}/${sel.size}, executor=${ex}). Ready to enable TAKER_MULTI_SIGNER_LANES.`;
+  navigator.clipboard.writeText(txt);
+  toast("Copied status receipt — paste in chat!");
+  log(`Copied status: ${txt}`);
+}
+
+// ---------------------------------------------------------------- Boot & Self-Check
+(function boot() {
+  const fails = [];
+  if (keccak256(new Uint8Array()) !== "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470") fails.push("keccak('')");
+  for (const k of Object.keys(SIG)) if (selectorOf(SIG[k]) !== SEL[k]) fails.push(SIG[k]);
+  if (toChecksum(EXPECTED_OWNER) !== EXPECTED_OWNER) fails.push("owner checksum");
+  for (const c of Object.values(CHAINS)) {
+    for (const lane of c.lanes) {
+      if (!isAddr(lane) || !checksumOk(lane)) fails.push(`${c.key}:${lane}`);
+    }
+  }
+  S.abiOk = fails.length === 0;
+  $("abiBadge").className = "badge " + (S.abiOk ? "ok" : "bad");
+  $("abiBadge").textContent = S.abiOk
+    ? "PASS · 4 ABI selectors + 32 lane EIP-55 checksums verified"
+    : "FAILED: " + fails.join(", ");
+
+  syncInputsFromChain();
+  renderAll();
+  discoverProviders();
+
+  $("connectBtn").onclick = () => guarded(doConnect);
+  $("refreshBtn").onclick = () => guarded(() => refreshChainState(false));
+  $("switchNetBtn").onclick = () => guarded(() => ensureChain(cfg()));
+  $("step1Btn").onclick = () => guarded(doAuthorizeBatch);
+  $("step2Btn").onclick = () => guarded(doFundBatch);
+  $("stopBtn").onclick = () => { S.cancelRequested = true; log("Stop requested — will pause after current prompt."); };
+  $("copyReceiptBtn").onclick = copyStatusReceipt;
+
+  $("avaxPrimSend").onclick = () => guarded(() => sendPrimaryTopup("avax"));
+  $("bscPrimSend").onclick = () => guarded(() => sendPrimaryTopup("bsc"));
+
+  $("baseVerToggle").onclick = () => {
+    S.baseUseV1 = !S.baseUseV1;
+    S.rows = [];
+    syncInputsFromChain();
+    renderAll();
+  };
+  $("executorInput").oninput = () => {
+    S.executorByChain[S.chainKey] = $("executorInput").value.trim();
+    S.rows = []; renderTableAndKpis();
+  };
+  $("targetInput").oninput = () => {
+    S.targetByChain[S.chainKey] = $("targetInput").value.trim();
+    renderTableAndKpis();
+  };
+  $("selAllBtn").onclick = () => { S.selectedByChain[S.chainKey] = new Set([0,1,2,3,4,5,6,7]); updateSelectionButtons(); renderTableAndKpis(); };
+  $("sel4Btn").onclick = () => { S.selectedByChain[S.chainKey] = new Set([0,1,2,3]); updateSelectionButtons(); renderTableAndKpis(); };
+  $("selNoneBtn").onclick = () => { S.selectedByChain[S.chainKey] = new Set(); updateSelectionButtons(); renderTableAndKpis(); };
+  $("chkAll").onchange = () => {
+    S.selectedByChain[S.chainKey] = $("chkAll").checked ? new Set([0,1,2,3,4,5,6,7]) : new Set();
+    updateSelectionButtons(); renderTableAndKpis();
+  };
+
+  log("Console initialized. Click 'Connect Rabby' to read live on-chain lane state.");
+})();
+</script>
+</body>
+</html>
