@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>HFT Desk · Base V2 Executor Migration (Rabby)</title>
+<!--
+  Self-contained Owner Console for Base Mainnet EvmTakerExecutorCancunV2 Deployment & Migration.
+  Zero external scripts, zero CDN requests, zero private keys handled.
+  Audited bytecode pinned via built-in Keccak-256 self-check on load:
+    creationKeccak: 0x5a94fd4d965176883d584f463d01d995d7c9c9744652523913cad6c2ca459c7d (24,821 B)
+    runtimeKeccak:  0x8c9cf5334e55ca58eb4d2082ca4bf96118f49da9c5d881aee19ec01214309ef8 (24,125 B)
+-->
+<style>
+  :root {
+    --bg: #070a10;
+    --bg-grad-1: rgba(0, 82, 255, 0.12);
+    --bg-grad-2: rgba(16, 185, 129, 0.08);
+    --surface: rgba(17, 22, 34, 0.90);
+    --surface-solid: #111622;
+    --surface-2: #171e2e;
+    --surface-3: #1e273b;
+    --border: rgba(148, 163, 184, 0.15);
+    --border-strong: rgba(148, 163, 184, 0.30);
+    --text: #f1f5f9;
+    --text-2: #94a3b8;
+    --text-3: #64748b;
+    --accent: #3b82f6;
+    --accent-2: #60a5fa;
+    --accent-glow: rgba(59, 130, 246, 0.30);
+    --rabby: #7084ff;
+    --ok: #10b981;
+    --ok-bg: rgba(16, 185, 129, 0.14);
+    --ok-border: rgba(16, 185, 129, 0.34);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --warn-border: rgba(245, 158, 11, 0.36);
+    --bad: #ef4444;
+    --bad-bg: rgba(239, 68, 68, 0.15);
+    --bad-border: rgba(239, 68, 68, 0.36);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 14px/1.55 var(--sans);
+    background:
+      radial-gradient(900px 500px at 12% -10%, var(--bg-grad-1), transparent 60%),
+      radial-gradient(800px 460px at 90% -5%, var(--bg-grad-2), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .shell { max-width: 960px; margin: 0 auto; padding: 22px 18px 64px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* Shared Desk Nav */
+  .desk-nav {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    width: fit-content;
+  }
+  .desk-nav a {
+    text-decoration: none; color: var(--text-2);
+    font: 600 12.5px/1 var(--sans);
+    padding: 8px 13px; border-radius: 8px;
+    transition: all 0.15s ease;
+  }
+  .desk-nav a:hover { color: var(--text); background: var(--surface-2); }
+  .desk-nav a.active {
+    color: #fff;
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    box-shadow: 0 3px 12px var(--accent-glow);
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
+    padding: 15px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    backdrop-filter: blur(12px);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 11px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #0052ff, #60a5fa);
+    box-shadow: 0 6px 20px rgba(0, 82, 255, 0.38);
+    font-weight: 800; font-size: 16px; color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand .subtitle { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+  .wallet-controls { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .wallet-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 12.5px; color: var(--text-2);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+
+  /* Provider Bar */
+  .provider-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: 12px; background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12.5px; color: var(--text-2);
+  }
+  .provider-list { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .provider-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    background: var(--surface-solid); border: 1px solid var(--border);
+    color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .provider-chip img { width: 16px; height: 16px; border-radius: 4px; }
+  .provider-chip.active {
+    background: rgba(112, 132, 255, 0.18);
+    border-color: var(--rabby); color: #fff;
+  }
+
+  /* Cards & Steps */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 12px;
+    backdrop-filter: blur(10px);
+  }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .num {
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--surface-3); border: 1px solid var(--border-strong);
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; color: var(--accent-2);
+  }
+  h2 { margin: 0; font-size: 15.5px; font-weight: 700; flex: 1 1 12rem; letter-spacing: -0.01em; }
+  h3 { margin: 4px 0 0; font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); font-weight: 700; }
+  p { margin: 0; color: var(--text-2); }
+  p strong { color: var(--text); }
+
+  /* Chips */
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
+    background: var(--surface-3); color: var(--text-2); border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .chip.ready { color: #93c5fd; background: rgba(59,130,246,0.16); border-color: rgba(59,130,246,0.36); }
+  .chip.busy { color: #fbbf24; background: var(--warn-bg); border-color: var(--warn-border); }
+  .chip.done { color: #34d399; background: var(--ok-bg); border-color: var(--ok-border); }
+  .chip.bad { color: #f87171; background: var(--bad-bg); border-color: var(--bad-border); }
+
+  /* Notices */
+  .notice {
+    border-radius: 12px; padding: 13px 16px; font-size: 13.5px;
+    display: flex; flex-direction: column; gap: 4px;
+    border: 1px solid var(--border);
+  }
+  .notice.warn { background: var(--warn-bg); border-color: var(--warn-border); color: #fde68a; }
+  .notice.warn strong { color: #fef3c7; }
+  .notice.bad { background: var(--bad-bg); border-color: var(--bad-border); color: #fecaca; }
+  .notice.ok { background: var(--ok-bg); border-color: var(--ok-border); color: #a7f3d0; }
+
+  /* Buttons */
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn {
+    font: 600 13px/1 var(--sans);
+    padding: 10px 15px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2); color: var(--text);
+    cursor: pointer; transition: all 0.15s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    text-decoration: none;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-3); border-color: rgba(148,163,184,0.48); transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(0); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+  .btn.rabby {
+    background: linear-gradient(135deg, #6378ff, #8192ff);
+    border-color: rgba(129, 146, 255, 0.72);
+    color: #fff; box-shadow: 0 4px 16px rgba(112, 132, 255, 0.35);
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    border-color: rgba(96, 165, 250, 0.65);
+    color: #fff; box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  .btn.success {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border-color: rgba(52, 211, 153, 0.65);
+    color: #031b11; font-weight: 700;
+  }
+  .btn.danger { background: var(--bad-bg); border-color: var(--bad-border); color: #fca5a5; }
+  .btn.sm { padding: 7px 11px; font-size: 12px; }
+
+  /* Data Grids & Lists */
+  .mono { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; word-break: break-all; }
+  .muted { color: var(--text-2); }
+  a { color: var(--accent-2); }
+  .kv { margin: 0; display: grid; grid-template-columns: minmax(9.5rem, max-content) minmax(0, 1fr); gap: 6px 14px; font-size: 13px; }
+  .kv dt { color: var(--text-3); font-weight: 600; }
+  .kv dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) { .kv { grid-template-columns: 1fr; } }
+
+  .status { min-height: 18px; font-size: 13px; color: var(--text-2); }
+  .status.bad { color: #f87171; }
+  .status.good { color: #34d399; }
+  .status.busy { color: #fbbf24; }
+
+  .checks { list-style: none; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-solid); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+  .checks li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
+  .checks .ok { color: #d1fae5; }
+  .checks .ok::before { content: "✓"; color: var(--ok); font-weight: 800; }
+  .checks .no { color: #fecaca; }
+  .checks .no::before { content: "✗"; color: var(--bad); font-weight: 800; }
+
+  .pools { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .pools li {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px; align-items: center;
+    padding: 8px 4px; border-top: 1px solid var(--border);
+  }
+  .pools li:first-child { border-top: 0; }
+  .pools label { min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; color: var(--text); font-size: 13px; }
+  .pools input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { text-align: right; padding: 8px 10px; border-top: 1px solid var(--border); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; font-weight: 600; }
+  thead th { border-top: 0; color: var(--text-3); font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .scroll { overflow-x: auto; }
+
+  .fund { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+  .fund:first-of-type { border-top: 0; }
+  .fund .sym { font-weight: 700; }
+  .fund input, .field input[type=text] {
+    font: 500 13px/1.3 var(--mono); width: 100%; min-width: 0;
+    padding: 9px 11px; border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); background: var(--surface-solid); color: var(--text);
+  }
+  .fund .sub { grid-column: 2 / -1; font-size: 12px; color: var(--text-2); }
+  .field { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .field input[type=text] { flex: 1 1 16rem; }
+
+  .tick { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; color: var(--text); cursor: pointer; }
+  .tick input { margin-top: 3px; width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+
+  pre.block {
+    margin: 0; background: var(--surface-solid); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 12px;
+    color: #cbd5e1; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto;
+  }
+  details.card > summary { cursor: pointer; font-weight: 700; color: var(--text); }
+  details.inline > summary { cursor: pointer; color: var(--accent-2); font-size: 13px; font-weight: 600; }
+  details.inline[open] > summary { margin-bottom: 8px; }
+
+  #log {
+    list-style: none; margin: 0; padding: 10px 12px;
+    background: var(--surface-solid); border: 1px solid var(--border); border-radius: 10px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--text-2);
+    display: flex; flex-direction: column; gap: 3px; max-height: 13rem; overflow: auto;
+  }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 50;
+    padding: 10px 14px; border-radius: 10px;
+    background: #0f172a; border: 1px solid var(--ok-border); color: #d1fae5;
+    font-size: 13px; font-weight: 600; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <nav class="desk-nav" aria-label="Desk Console">
+    <a href="./lanes.html">⚡ Multi-Signer Lanes</a>
+    <a href="./base-v2.html" class="active">🔵 Base V2 Deploy &amp; Migration</a>
+  </nav>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">V2</div>
+      <div>
+        <h1>Base V2 Executor Migration</h1>
+        <div class="subtitle">Base mainnet (8453) · Audited EvmTakerExecutorCancunV2 · Rabby EIP-6963 · Pre-tx simulation</div>
+      </div>
+    </div>
+    <div class="wallet-controls">
+      <div class="wallet-pill"><span class="dot" id="netDot"></span><span id="w-net-pill">Not connected</span></div>
+      <div class="wallet-pill"><span class="dot" id="acctDot"></span><span id="w-acct-pill" class="mono">No wallet</span></div>
+      <button class="btn rabby" id="btn-connect" type="button">Connect Rabby</button>
+      <button class="btn primary sm" id="btn-switch" type="button" hidden>Switch to Base</button>
+      <button class="btn sm" id="btn-refresh" type="button" hidden>Re-check</button>
+    </div>
+  </header>
+
+  <!-- PROVIDER BAR (solves Brave Wallet vs Rabby collision) -->
+  <div class="provider-bar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <strong style="color:var(--text)">Wallet Provider:</strong>
+      <div class="provider-list" id="providerList">
+        <span class="chip">Scanning EIP-6963 extensions…</span>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="chip" id="chip-wallet">Not connected</span>
+      <span class="mono muted" id="w-eth-inline"></span>
+    </div>
+  </div>
+
+  <p class="status" id="msg-wallet" role="status" hidden></p>
+  <p class="status" id="msg-read" role="status" hidden></p>
+  <div class="notice warn" id="no-wallet" hidden>
+    <strong>No wallet extension detected.</strong>
+    <span>Open this page in Brave with the Rabby extension unlocked and refresh.</span>
+  </div>
+
+  <div class="notice warn" id="hold-note">
+    <strong>Recommended now: Steps 1 and 2 only (Deploy V2 + Register Pools + Approve Morpho Blue).</strong>
+    <span>Steps 1–2 deploy the audited Cancun V2 compact executor and register up to 14 Base pools (#6 stays excluded) with zero funds moved and zero impact on the running V1 bot. Stop before Step 4, paste the V2 address &amp; status into chat (and optionally authorize the 8 Base multi-signer lanes on the Lanes tab), and wait for &ldquo;bot stopped&rdquo; before moving inventory.</span>
+  </div>
+
+  <div class="notice bad" id="fatal" hidden></div>
+
+  <ol class="steps">
+    <li class="card" id="step-deploy">
+      <div class="card-head"><span class="num">1</span><h2>Deploy the V2 executor</h2><span class="chip" id="chip-deploy">To do</span></div>
+      <p>One transaction creates the contract. Your owner wallet is written into the constructor (withdrawals can only ever go to your owner wallet), and the bot&rsquo;s primary signer is pre-authorized. Deploying moves zero funds and does not touch the running V1 bot.</p>
+      <dl class="kv">
+        <dt>Owner</dt><dd class="mono">0xf64C86a778B4A398a0e08565e2A77C91c88cE895</dd>
+        <dt>Primary signer</dt><dd class="mono">0xEef98b500614dfC87B3ce83ef09dbF8d1d15376E</dd>
+        <dt>Withdrawals go to</dt><dd class="mono">0xf64C86a778B4A398a0e08565e2A77C91c88cE895 <span class="muted">(immutable in bytecode)</span></dd>
+        <dt>Runtime hash</dt><dd><span class="mono" id="pin-runtime"></span> <span id="pin-ok"></span></dd>
+        <dt>Bytecode size</dt><dd id="pin-size"></dd>
+      </dl>
+      <div class="row">
+        <button class="btn primary" id="btn-deploy" type="button" disabled>Deploy V2 on Base (1 signature)</button>
+      </div>
+      <label class="tick" id="skip-sim-wrap" hidden><input type="checkbox" id="skip-sim"><span>Deploy without pre-flight simulation. On-chain bytecode verification still runs afterwards before anything is funded.</span></label>
+      <p class="status" id="msg-deploy" role="status"></p>
+      <dl class="kv" id="deploy-result" hidden>
+        <dt>V2 address</dt>
+        <dd style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="mono" id="v2-addr" style="color:#34d399;font-weight:700"></span>
+          <button class="btn sm" id="btn-copy-v2" type="button">Copy V2 address</button>
+          <a class="btn sm success" id="btn-open-lanes" href="./lanes.html" hidden>Authorize 8 Base Lanes →</a>
+        </dd>
+        <dt>Deploy tx</dt><dd class="mono" id="v2-tx"></dd>
+      </dl>
+      <ul class="checks" id="v2-checks" hidden></ul>
+      <details class="inline" id="resume">
+        <summary>Already deployed? Enter the V2 address</summary>
+        <div class="field">
+          <input type="text" id="in-v2" placeholder="0x…" autocomplete="off" spellcheck="false" aria-label="V2 executor address">
+          <button class="btn" id="btn-use-v2" type="button" disabled>Verify &amp; use this address</button>
+        </div>
+      </details>
+    </li>
+
+    <li class="card" id="step-pools">
+      <div class="card-head"><span class="num">2</span><h2>Register pools &amp; approve Morpho Blue</h2><span class="chip" id="chip-pools">To do</span></div>
+      <p>The contract only trades on pools you register (one signature per pool). The 4 core cbBTC/WETH pools (#2, #11, #13, #12) need zero USDC. Registering the 10 USDC pools in the same session avoids a second signing pass later; they remain inactive until enabled.</p>
+      <div class="row">
+        <button class="btn sm" id="btn-sel-core" type="button">Select 4 core pools</button>
+        <button class="btn sm" id="btn-sel-all" type="button">Select all 14 pools (recommended)</button>
+      </div>
+      <h3>Core cbBTC / WETH pools (4)</h3>
+      <ul class="pools" id="pools-core"></ul>
+      <details class="inline" id="more-pools">
+        <summary>Optional USDC pools (10 pools · avoids a second signing session)</summary>
+        <p class="muted" style="margin-bottom:6px">Registering them lets the contract accept USDC later; they stay off until explicitly enabled.</p>
+        <ul class="pools" id="pools-usd"></ul>
+      </details>
+      <div class="row"><button class="btn primary" id="btn-register" type="button" disabled>Register pools</button></div>
+      <p class="status" id="msg-pools" role="status"></p>
+      <h3>Morpho Blue 0%-fee flash lender (1 signature · zero capital needed)</h3>
+      <p class="muted">Approves Base Morpho Blue (<span class="mono">0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb</span>) as a flash lender on V2 for zero-inventory atomic 2-pool arbs. Profits stay inside V2 and withdraw only to your owner wallet.</p>
+      <div class="row">
+        <button class="btn primary" id="btn-morpho" type="button" disabled>Approve Morpho Blue flash lender (1 signature)</button>
+        <span class="chip" id="chip-morpho">To do</span>
+      </div>
+      <p class="status" id="msg-morpho" role="status"></p>
+    </li>
+
+    <li class="card" id="step-handover">
+      <div class="card-head"><span class="num">3</span><h2>Copy status &amp; wait for bot stop</h2><span class="chip" id="chip-handover">To do</span></div>
+      <p>Copy and paste this status into chat. The desk independently re-verifies the deployed contract from its own Base node, prepares V2 settings, and stops the V1 Base bot cleanly. Wait for &ldquo;bot stopped&rdquo; before Step 4.</p>
+      <pre class="block" id="status-1" tabindex="0"></pre>
+      <div class="row">
+        <button class="btn primary" id="btn-copy-1" type="button">Copy status</button>
+        <span class="muted" id="copied-1" role="status"></span>
+      </div>
+      <label class="tick"><input type="checkbox" id="ack-stopped"><span>Confirmed in chat that the V1 Base bot is stopped.</span></label>
+    </li>
+
+    <li class="card" id="step-withdraw">
+      <div class="card-head"><span class="num">4</span><h2>Withdraw inventory from V1</h2><span class="chip" id="chip-withdraw">To do</span></div>
+      <p>One transaction sends all V1 balances to your owner wallet (the only destination the contract allows).</p>
+      <div class="scroll">
+        <table aria-label="Balances">
+          <thead><tr><th scope="col">Token</th><th scope="col">V1 executor</th><th scope="col">Owner wallet</th><th scope="col">V2 executor</th></tr></thead>
+          <tbody id="bal-body"></tbody>
+        </table>
+      </div>
+      <div class="row"><button class="btn primary" id="btn-withdraw-v1" type="button" disabled>Withdraw everything from V1 to owner (1 signature)</button></div>
+      <p class="status" id="msg-withdraw" role="status"></p>
+    </li>
+
+    <li class="card" id="step-fund">
+      <div class="card-head"><span class="num">5</span><h2>Fund the V2 executor</h2><span class="chip" id="chip-fund">To do</span></div>
+      <p>One ERC-20 transfer per token from your owner wallet to the verified V2 address above. Amounts pre-fill with what came out of V1. V2 bytecode and owner are re-verified before every transfer.</p>
+      <div id="fund-rows"></div>
+      <p class="status" id="msg-fund" role="status"></p>
+    </li>
+
+    <li class="card" id="step-done">
+      <div class="card-head"><span class="num">6</span><h2>Confirm funded &amp; cut over</h2><span class="chip" id="chip-done">To do</span></div>
+      <p>Paste this final status into chat to confirm on-chain balances and start the Base bot on V2.</p>
+      <pre class="block" id="status-2" tabindex="0"></pre>
+      <div class="row">
+        <button class="btn" id="btn-copy-2" type="button">Copy final status</button>
+        <span class="muted" id="copied-2" role="status"></span>
+      </div>
+    </li>
+  </ol>
+
+  <details class="card" id="undo">
+    <summary>Rollback · Pull inventory back from V2</summary>
+    <p class="muted">Use only if rolling back. V2 can withdraw solely to your owner wallet; from there you can return tokens to V1.</p>
+    <label class="tick"><input type="checkbox" id="ack-undo"><span>I want to move inventory back.</span></label>
+    <div class="row"><button class="btn danger" id="btn-withdraw-v2" type="button" disabled>Withdraw everything from V2 to owner</button></div>
+    <div id="back-rows"></div>
+    <p class="status" id="msg-undo" role="status"></p>
+  </details>
+
+  <section class="card" aria-labelledby="log-h">
+    <h3 id="log-h">Live Activity &amp; Verification Log</h3>
+    <ol id="log"><li>Page loaded. Nothing has been sent.</li></ol>
+  </section>
+</div>
+
+<div class="toast" id="toast">Copied</div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------------------------------------------------------------- constants (byte-for-byte audited)
+const CHAIN_HEX = '0x2105';            // Base mainnet, 8453
+const OWNER = '0xf64c86a778b4a398a0e08565e2a77c91c88ce895';
+const HOT = '0xeef98b500614dfc87b3ce83ef09dbf8d1d15376e';
+const V1 = '0x43201e7fbd48e2943b01f015b169841210fc4698';
+const MORPHO_BLUE = '0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb';
+const ZERO = '0x0000000000000000000000000000000000000000';
+const TOKENS = [
+  { sym: 'WETH',  addr: '0x4200000000000000000000000000000000000006', dec: 18, show: 5 },
+  { sym: 'cbBTC', addr: '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf', dec: 8,  show: 6 },
+  { sym: 'USDC',  addr: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', dec: 6,  show: 2 },
+];
+const POOLS = [
+  { id: 2,  addr: '0xec3c3755b9ded4a2960ef50c9b48c1694ce274c2', name: 'Aerodrome cbBTC/WETH (core)', core: true },
+  { id: 11, addr: '0x7aea2e8a3843516afa07293a10ac8e49906dabd1', name: 'Uniswap v3 cbBTC/WETH 0.05%', core: true },
+  { id: 13, addr: '0x7c7420dd105e2779316423ba3e973f434315efa9', name: 'Aerodrome WETH/cbBTC (zero-USDC)', core: true },
+  { id: 12, addr: '0xbb5507daae822ba89c4da61bbfdf4b49a1666bac', name: 'Aerodrome cbBTC/WETH (secondary)', core: true },
+  { id: 9,  addr: '0xfbb6eed8e7aa03b138556eedaf5d271a5e1e43ef', name: 'Uniswap v3 cbBTC/USDC 0.05%', core: false },
+  { id: 4,  addr: '0x42609aa1e58c5dd7e5a012dc74118fff975f0eac', name: 'Aerodrome cbBTC/USDC', core: false },
+  { id: 7,  addr: '0x4a7af46bc8abc00048c6c7920a1488daf568366c', name: 'Aerodrome WETH/USDC', core: false },
+  { id: 5,  addr: '0xd0b53d9277642d899df5c87a3966a349a798f224', name: 'Uniswap v3 WETH/USDC 0.05%', core: false },
+  { id: 8,  addr: '0x784e539f15ca2d19449a6311c5dab6cf37d8f1ba', name: 'Aerodrome cbBTC/USDC (secondary)', core: false },
+  { id: 0,  addr: '0xb4cb800910b228ed3d0834cf79d697127bbb00e5', name: 'Uniswap v3 WETH/USDC 0.01%', core: false },
+  { id: 1,  addr: '0x72ab388e2e2f6facef59e3c3fa2c4e29011c2d38', name: 'PancakeSwap v3 WETH/USDC 0.01%', core: false },
+  { id: 3,  addr: '0xb2cc224c1c9fee385f8ad6a55b4d94e92359dc59', name: 'Aerodrome WETH/USDC (secondary)', core: false },
+  { id: 14, addr: '0xb94b22332abf5f89877a14cc88f2abc48c34b3df', name: 'PancakeSwap v3 cbBTC/USDC 0.01%', core: false },
+  { id: 10, addr: '0x6c561b446416e1a00e8e93e221854d6ea4171372', name: 'Uniswap v3 WETH/USDC 0.30%', core: false },
+];
+const EXCLUDED_POOL_ID = 6;            // must never be registered
+const BLACKLIST = [
+  '0x0d420da4ec5b28bfb1e2f82719d560e893d0b536',
+  '0xdfe84e24765060a2437bf0d8ba223c9fa3921d00',
+  '0xc7fbcfb1b9b930c5c867f08273827f716812c357',
+  '0x8a6f55e8dab9cc15f6e1b9b1c33b4b999784e60e',
+  '0x82d873ee46d1187a39787572e426caddf0d2eef7',
+];
+const PIN = {
+  runtimeKeccak: '0x8c9cf5334e55ca58eb4d2082ca4bf96118f49da9c5d881aee19ec01214309ef8',
+  creationKeccak: '0x5a94fd4d965176883d584f463d01d995d7c9c9744652523913cad6c2ca459c7d',
+  runtimeBytes: 24125,
+  creationBytes: 24821,
+};
+const SEL = {
+  owner: '0x8da5cb5b', pendingOwner: '0xe30c3978', hotExecutor: '0xcbfd30c9', TREASURY: '0x2d2c5565',
+  paused: '0x5c975abb', maxBribeWei: '0xaa6ebc23', executors: '0x9ac2a011', poolSlotById: '0x579f171e',
+  ownPoolBlacklist: '0x4b18b371', tokenIdxPlusOne: '0x11d05321', registerCompactPool: '0x08bb7b47',
+  setApprovedFlashLender: '0xbe130604', approvedFlashLenders: '0xf33b3fc6',
+  withdrawAll: '0x853828b6', balanceOf: '0x70a08231', transfer: '0xa9059cbb',
+};
+// Creation bytecode of EvmTakerExecutorCancunV2 (solc 0.8.24, via-IR, 200 runs, cancun, bytecode_hash none).
+const CREATION = '0x604060808152346200024957620060f5803803806200001e816200027c565b928339810160808282031262000249576200003982620002a2565b916020906200004a828201620002a2565b8582015190916001600160401b0391828111620002495781019480601f870112156200024957855192831162000268576005958360051b908680620000918185016200027c565b809781520192820101928311620002495786809101915b8383106200024d5750505050606001516001600160601b038116959086810362000249576001600160a01b0391821696871562000238578590600160a01b60019003199260019980858c5416178b555f526003835284808c5f209860ff19998d8b8254161790551694851515957f7f25d89692cbd649113f2e916f455c961064c65645f7ae34d73786bca9fa2cfe96620001f7575b508b549260a01b16911617895561075360ac1b63ffffffff60a81b195f5416175f558951908152a18151945f5b86811062000181578851615e3d9081620002b88239f35b8351811015620001e3578083878a93851b870101511680620001a6575b50016200016a565b805f52600488528a5f2083888254161790557fd776cecae042378b9ba62feca6d2507bd1c64bf9ebec39918f34f3c6de4c54f85f80a25f6200019e565b634e487b7160e01b5f52603260045260245ffd5b80825f5416175f55805f528d5f208d8b8254161790557fe75826a63a269e492e1e59d2a334fffbbc3430d1143ef06edde1746811abe9705f80a25f6200013d565b885163d92e233d60e01b8152600490fd5b5f80fd5b81906200025a84620002a2565b8152019101908690620000a8565b634e487b7160e01b5f52604160045260245ffd5b6040519190601f01601f191682016001600160401b038111838210176200026857604052565b51906001600160a01b0382168203620002495756fe6080604052600436101561001e575b361561001c5761001c614b3c565b005b5f3560e01c806308bb7b471461034d57806311d05321146103485780631291f79d1461034357806315dfd6431461033e57806316c38b3c146103395780631e1bff3f14610334578063208f26741461032f57806324914a181461032a5780632d2c55651461032557806331f5707214610320578063366820c31461031b578063378ec23b146103165780633e010f5e14610311578063407936761461030c5780634141ebbf146103075780634b18b37114610302578063551ab7c1146102fd57806356742e44146102f8578063579f171e146102f35780635c975abb146102ee578063685f3921146102e957806379ba5097146102e45780638305368a146102df578063853828b6146102da57806389dcfbb1146102d55780638da5cb5b146102d057806391dd7346146102cb5780639a4c7446146102c65780639a90a875146102c15780639ac2a011146102bc5780639bb0bb3e146102b75780639c9644e7146102b25780639e320819146102ad5780639e6c48fd146102a8578063aa6ebc23146102a3578063aaf09ed41461029e578063ab6291fe14610299578063ae6e24d614610294578063ae837c091461028f578063b2ac55661461028a578063be13060414610285578063c1b0028914610280578063cbfd30c91461027b578063d9526eb514610276578063e30c397814610271578063e5711e8b1461026c578063f0d96dbb14610267578063f223130614610262578063f2fde38b1461025d578063f33b3fc6146102585763f57f2e120361000e57611fc5565b611f85565b611f11565b611ee2565b611e6d565b611e0f565b611de7565b611d34565b611d0d565b611c9c565b611c2c565b611b02565b611a58565b6119bf565b6119a5565b611929565b6118f8565b611887565b6117fa565b6116b5565b611645565b611605565b6115c5565b61149e565b611478565b6113d9565b61137a565b611326565b6112f0565b611157565b611132565b61110e565b6110d8565b611098565b610fff565b610fbf565b610f2e565b610eef565b610ec0565b610e9e565b610e23565b610c1e565b610bca565b610ac6565b6109c4565b6108c8565b61081a565b6107f8565b610724565b6106e6565b61037c565b60ff81160361035d57565b5f80fd5b6001600160a01b0381160361035d57565b8015150361035d57565b3461035d57606036600319011261035d576004803561039a81610352565b602435906103a782610361565b6044356103b381610372565b6001546001600160a01b039190821633036106d6578184169485156105cc576001600160a01b0385165f9081526004602052604090206103f5905b5460ff1690565b6106ab5761042d6104216104148660ff165f52600a60205260405f2090565b546001600160a01b031690565b6001600160a01b031690565b8381168781151591826106a0575b5050610674575b506001600160a01b0385165f908152600b6020526040902061ffff9061046b905b5461ffff1690565b168015159081610654575b506106455760405190630dfe168160e01b8252602093848383818b5afa928315610621575f93610626575b5060405163d21220a760e01b8152858184818c5afa958615610621575f966105f2575b505080831680159182156105e7575b82156105db575b50506105cc57507fd30fe31c1a3f4abf48c85f46ee7158dc07c2c393461ef407f9c1cb9e74e72dca93929161059b60ff61051f6105196105c195614de2565b95614de2565b9583156105c65760025b8260b01b9060011760b01b168260a81b8860a81b168360a01b8860a01b168c1717176105608260ff165f52600a60205260405f2090565b55169661058a61056f89612078565b6001600160a01b039092165f908152600b6020526040902090565b9061ffff1661ffff19825416179055565b60405193849384919260ff60409295948160608601971685521660208401521515910152565b0390a3005b5f610529565b60405163d92e233d60e01b8152fd5b86161490505f806104da565b8681161592506104d3565b610612929650803d1061061a575b61060a81836120bc565b8101906120dd565b935f806104c4565b503d610600565b6120f2565b61063e919350853d871161061a5761060a81836120bc565b915f6104a1565b6040516306b7c75960e31b8152fd5b905061066c61066560ff8716612078565b61ffff1690565b14155f610476565b6001600160a01b03165f908152600b6020526040902061069a905b805461ffff19169055565b5f610442565b14159050875f61043b565b604051637f13de8560e01b81526001600160a01b0386169181019182529081906020010390fd5b0390fd5b6040516282b42960e81b81528590fd5b3461035d57602036600319011261035d5760043561070381610361565b60018060a01b03165f52604c602052602060ff60405f205416604051908152f35b3461035d5760408060031936011261035d5760043561074281610361565b6001546001600160a01b039190821633036107de5760035c6107cd57600160035d1680156107bc575f80808093602435905af13d156107b7573d6107858161211c565b90610792845192836120bc565b81525f60203d92013e5b156107a7575f60035d005b516312171d8360e31b8152600490fd5b61079c565b815163d92e233d60e01b8152600490fd5b8251631762c6f360e01b8152600490fd5b82516282b42960e81b8152600490fd5b5f91031261035d57565b3461035d575f36600319011261035d57602060ff5f5460c81c16604051908152f35b3461035d57602036600319011261035d5760043561083781610372565b6001546001600160a01b0316330361088f5760207f31311016d7204faff81880133e3db244ae8a8b9ce15e83e2432258226d15f9429115155f5460ff60a01b8260a01b169060ff60a01b1916175f55604051908152a1005b6040516282b42960e81b8152600490fd5b604090600319011261035d576004356108b881610361565b906024356108c581610372565b90565b3461035d576108d6366108a0565b60015490916001600160a01b03918216330361088f57169081156109a0576109465f80516020615e1183398151915291835f5260036020526109278160405f209060ff801983541691151516179055565b801580610983575b61094b575b60405190151581529081906020820190565b0390a2005b5f80546001600160a01b03191681557fe75826a63a269e492e1e59d2a334fffbbc3430d1143ef06edde1746811abe9708180a2610934565b505f54849061099a906001600160a01b0316610421565b1461092f565b60405163d92e233d60e01b8152600490fd5b6101c090600319011261035d57600490565b6101c036600319011261035d576109da366109b2565b5f546001600160a01b031633141580610a36575b80610a18575b61088f57610a04610a1491612159565b6040519081529081906020820190565b0390f35b50600154610a2e906001600160a01b0316610421565b3314156109f4565b50335f526003602052610a55610a5160405f2060ff90541690565b1590565b6109ee565b9181601f8401121561035d578235916001600160401b03831161035d576020808501948460051b01011161035d57565b90604060031983011261035d57600435610aa381610361565b91602435906001600160401b03821161035d57610ac291600401610a5a565b9091565b3461035d57610ad436610a8a565b9060018060a01b03806001541633141580610bb3575b61088f5760035c610ba157600160035d8316928315908115610b97575b506109a0575f928392610b5d92610b4190600160a31b8417865d610b336040519384926020840161296c565b03601f1981018352826120bc565b604051948580948193638154831960e01b83526004830161144c565b03925af1801561062157610b75575b5f805d5f60035d005b610b90903d805f833e610b8881836120bc565b8101906129bb565b505f610b6c565b90503b155f610b07565b604051631762c6f360e01b8152600490fd5b505f80516020615df1833981519152331415610aea565b3461035d575f36600319011261035d5760206040515f80516020615df18339815191528152f35b9181601f8401121561035d578235916001600160401b03831161035d576020838186019501011161035d57565b3461035d5760408060031936011261035d576004908135906024356001600160401b03811161035d57610c549036908501610bf1565b5f5c6001600160a01b03811693919084159087908215610e18575b8215610e07575b5050610ddc576101c0905f805d10610dca57610ca2610c96828401612842565b6001600160801b031690565b8403610dbb57610cd6610cb760608401612862565b85610cc460808601612892565b610cd060a087016127af565b926151dd565b90610d00610ce660c08601612862565b83610cf360e08801612892565b610cd061010089016127af565b9203610dab5790610d14610d1a9287612a27565b90612a43565b94610120830191610d36610d30610c9685612842565b87612a43565b8710610d525761001c8686610d4d602088016127af565b61509b565b6106d290868881811115610d9f57610d7391610d6d91612a27565b94612842565b9051637ebbeb5b60e11b81529283019384526001600160801b0316602084015290918291604090910190565b5050610d735f94612842565b825163162908e360e11b81528790fd5b5163162908e360e11b81528490fd5b516001623661ab60e11b031981528490fd5b8151633f995deb60e11b8152338188019081526001600160a01b038616602082015281906040010390fd5b60a01c60ff1614159050865f610c76565b338714159250610c6f565b3461035d57610e31366108a0565b60015490916001600160a01b03918216330361088f57169081156109a05760207f5d4187a8e9aca6493f864b1778f03a4d5c4a99a359807841f1aff3d2eb3be1f991835f5260068252610e938160405f209060ff801983541691151516179055565b6040519015158152a2005b3461035d575f36600319011261035d576020610eb8612a50565b604051908152f35b3461035d57602036600319011261035d576004355f526005602052602060ff60405f2054166040519015158152f35b3461035d57602036600319011261035d57600435610f0c81610361565b60018060a01b03165f52600b602052602061ffff60405f205416604051908152f35b61028036600319011261035d575f546001600160a01b031633141580610f9f575b80610f81575b61088f57610a14610f64612a9e565b604080519384526020840192909252908201529081906060820190565b50600154610f97906001600160a01b0316610421565b331415610f55565b50335f526003602052610fba610a5160405f2060ff90541690565b610f4f565b3461035d57602036600319011261035d57600435610fdc81610361565b60018060a01b03165f526004602052602060ff60405f2054166040519015158152f35b3461035d575f36600319011261035d576001546001600160a01b031633141580611081575b61088f5760035c610ba157600160035d5f805460ff60a01b1916600160a01b179055604051600181527f31311016d7204faff81880133e3db244ae8a8b9ce15e83e2432258226d15f94290602090a161107b61578b565b5f60035d005b505f80516020615df1833981519152331415611024565b3461035d57602036600319011261035d576004356110b581610361565b60018060a01b03165f526007602052602060ff60405f2054166040519015158152f35b3461035d57602036600319011261035d5760ff6004356110f781610352565b165f52600a602052602060405f2054604051908152f35b3461035d575f36600319011261035d57602060ff5f5460a01c166040519015158152f35b3461035d575f36600319011261035d57602063ffffffff5f5460a81c16604051908152f35b3461035d575f36600319011261035d576002546001600160a01b039081163381900361088f57600180546001600160a01b031981166001600160a01b039384161790915516600280546001600160a01b03191690556001600160a01b0381165f9081526003602052604090206111d2905b805460ff19169055565b5f5490821691166001600160a01b0316811461128e575b6001546001600160a01b03165f908152600360205260409020611214905b805460ff19166001179055565b60405190805f80516020615e1183398151915283806112388396905f602083019252565b0390a2600154611250906001600160a01b0316610421565b80926040518061126581906001602083019252565b0390a27f8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e05f80a3005b5f80546001600160a01b03191681557fe75826a63a269e492e1e59d2a334fffbbc3430d1143ef06edde1746811abe9708180a26111e9565b634e487b7160e01b5f52603260045260245ffd5b60408110156112eb57600c01905f90565b6112c6565b3461035d57602036600319011261035d57600435604081101561035d57600c01546040516001600160a01b039091168152602090f35b3461035d575f36600319011261035d576001546001600160a01b031633141580611363575b61088f5760035c610ba157600160035d61107b61578b565b505f80516020615df183398151915233141561134b565b3461035d57602036600319011261035d5760043561139781610361565b6001546001600160a01b03908116331415806113c2575b61088f578116156109a05761001c90614de2565b505f80516020615df18339815191523314156113ae565b3461035d575f36600319011261035d576001546040516001600160a01b039091168152602090f35b602060031982011261035d57600435906001600160401b03821161035d57610ac291600401610bf1565b5f5b83811061143c5750505f910152565b818101518382015260200161142d565b6040916020825261146c815180928160208601526020868601910161142b565b601f01601f1916010190565b3461035d57610a1461149261148c36611401565b90613289565b6040519182918261144c565b3461035d57602036600319011261035d576004356114bb81610361565b6001546001600160a01b03908116330361088f5781169081156109a0576001600160a01b0381165f9081526004602052604090208291906114fb90611207565b6001600160a01b0381165f908152600b6020526040902061151b90610463565b9061ffff821661154d575b827fd776cecae042378b9ba62feca6d2507bd1c64bf9ebec39918f34f3c6de4c54f85f80a2005b61159861068f61156761156160ff9561390e565b60ff1690565b925f61157e8560ff165f52600a60205260405f2090565b556001600160a01b03165f908152600b6020526040902090565b167f928d8692537db51b86b80eca298e92ef6b29d4c47afe496843ed1b036f5d52535f80a3805f80611526565b3461035d57602036600319011261035d576004356115e281610361565b60018060a01b03165f526006602052602060ff60405f2054166040519015158152f35b3461035d57602036600319011261035d5760043561162281610361565b60018060a01b03165f526003602052602060ff60405f2054166040519015158152f35b3461035d57611653366108a0565b60015490916001600160a01b03918216330361088f57169081156109a05760207f1c82871ae577c4e51dc4185962dad4d7f4388e5dc6333a6f5362a17280a7c7e491835f5260078252610e938160405f209060ff801983541691151516179055565b3461035d57602036600319011261035d576004356116d281610361565b6001546001600160a01b039081163381900361088f575f546001600160a01b03168281169182151590816117ed575b816117e2575b506117a3575b50505f80546001600160a01b0319166001600160a01b03841617905581169081611759575b507fe75826a63a269e492e1e59d2a334fffbbc3430d1143ef06edde1746811abe9705f80a2005b6001600160a01b03165f90815260036020526040902061177890611207565b805f80516020615e118339815191526040518061179a81906001602083019252565b0390a25f611732565b6001600160a01b03165f9081526003602052604090206117c2906111c8565b6040515f81525f80516020615e1183398151915290602090a25f8061170d565b90508214155f611707565b8585168414159150611701565b6101c036600319011261035d57611810366109b2565b5f546001600160a01b031633141580611867575b80611849575b61088f5761183790613921565b60408051928352602083019190915290f35b5060015461185f906001600160a01b0316610421565b33141561182a565b50335f526003602052611882610a5160405f2060ff90541690565b611824565b61020036600319011261035d575f546001600160a01b0316331415806118d8575b806118ba575b61088f57611837613eb4565b506001546118d0906001600160a01b0316610421565b3314156118ae565b50335f5260036020526118f3610a5160405f2060ff90541690565b6118a8565b3461035d575f36600319011261035d57602060015460a01c604051908152f35b6001600160601b0381160361035d57565b3461035d57602036600319011261035d5760043561194681611918565b6001546001600160a01b03163381900361088f577f7f25d89692cbd649113f2e916f455c961064c65645f7ae34d73786bca9fa2cfe916020916001600160601b0360a01b8260a01b16176001556001600160601b0360405191168152a1005b3461035d57610a146114926119b936611401565b90614336565b3461035d57602036600319011261035d576004356119dc81610352565b6001546001600160a01b0391908216330361088f5760ff16805f52600a6020525f6040812092835416925581611a33575b7f928d8692537db51b86b80eca298e92ef6b29d4c47afe496843ed1b036f5d52535f80a3005b6001600160a01b0382165f908152600b60205260409020611a539061068f565b611a0d565b3461035d57611a6636610a8a565b9060018060a01b03806001541633141580611aeb575b61088f5760035c610ba157600160035d8316928315908115611ae1575b506109a0575f928392610b5d92611ac590600760a01b8417865d610b336040519384926020840161296c565b6040519485809481936348c8949160e01b83526004830161144c565b90503b155f611a99565b505f80516020615df1833981519152331415611a7c565b3461035d57608036600319011261035d57600435602435611b2281610372565b604435611b2e81610361565b60643590611b3b82610361565b6001546001600160a01b0391908216330361088f578380611c15575b611bfc579183916109469383611bab7fe26c8691af080c0d995a2403b0d6d3a6b3d362e370f2a60e637532279a09bf4997611b9a8a5f52600960205260405f2090565b9060ff801983541691151516179055565b611bc5575b50506040519115158252509081906020820190565b818116611bec575b508116611bdc575b8080611bb0565b611be590614de2565b505f611bd5565b611bf590614de2565b505f611bcd565b604051630b397e5560e01b815260048101869052602490fd5b505f8581526005602052604090205460ff16611b57565b3461035d57611c3a366108a0565b60015490916001600160a01b03918216330361088f57169081156109a05760207ff739df26abda2c2daf57a2d9ecaebf4ac3a3b688bd9d8ee6f0f32f52ee8bf19991835f5260088252610e938160405f209060ff801983541691151516179055565b61022036600319011261035d575f546001600160a01b031633141580611ced575b80611ccf575b61088f5761183761484e565b50600154611ce5906001600160a01b0316610421565b331415611cc3565b50335f526003602052611d08610a5160405f2060ff90541690565b611cbd565b3461035d575f36600319011261035d575f546040516001600160a01b039091168152602090f35b3461035d57602036600319011261035d5760043563ffffffff81169081810361035d576001546001600160a01b0316330361088f576108fc82108015611ddb575b611dc9575f805463ffffffff60a81b191660a89290921b63ffffffff60a81b169190911790556040519081527f4a553cd287632b6cb20b5b38b466d3150337897231f96dff036a4055310bb36590602090a1005b6040516306b7c75960e31b8152600490fd5b50620186a08211611d75565b3461035d575f36600319011261035d576002546040516001600160a01b039091168152602090f35b3461035d57606036600319011261035d57600435611e2c81610361565b60243590611e3982610361565b6001546001600160a01b03908116330361088f5760035c610ba157600160035d8216156109a05761107b91604435916157d0565b3461035d57602036600319011261035d57600154600435906001600160a01b0316330361088f57805f52600560205260405f2060ff1990600182825416179055600960205260405f209081541690557f4758a7353ff8959b52c7ffe1b7aa6da0de523472f0e812fc3358da5fe4848d7b5f80a2005b3461035d57602036600319011261035d576004355f526009602052602060ff60405f2054166040519015158152f35b3461035d57602036600319011261035d57600435611f2e81610361565b6001546001600160a01b03908116913383900361088f57169081156109a057600280546001600160a01b031916831790557f38d16b8cac22d99fc7c124b9cd0de2d3fa1faef420bfe791d8c362d765e227005f80a3005b3461035d57602036600319011261035d57600435611fa281610361565b60018060a01b03165f526008602052602060ff60405f2054166040519015158152f35b3461035d57602036600319011261035d576004356001600160401b03811161035d57611ff5903690600401610a5a565b60019160018060a01b03600154163314158061204d575b61088f5760035c610ba157600160035d5f5b82811061202d5761107b61598c565b80612047859260051b84013561204281610361565b61580d565b0161201e565b505f80516020615df183398151915233141561200c565b634e487b7160e01b5f52601160045260245ffd5b90600161ffff8093160191821161208b57565b612064565b634e487b7160e01b5f52604160045260245ffd5b6001600160401b0381116120b757604052565b612090565b90601f801991011681019081106001600160401b038211176120b757604052565b9081602091031261035d57516108c581610361565b6040513d5f823e3d90fd5b60405190606082018281106001600160401b038211176120b757604052565b6001600160401b0381116120b757601f01601f191660200190565b60405190602082018281106001600160401b038211176120b7576040525f8252565b60035c610ba157600160035d5f5460a01c60ff166126d3576121a0612181610140830161272a565b61218e610160840161272a565b6001600160401b038091169116614eed565b6121cb610a516103ee6121b2846127af565b6001600160a01b03165f90815260086020526040902090565b6126a05760408082016001600160801b03806121e683612842565b1615908115612685575b50801561266e575b61265d57606083019061220a82612862565b9260c0850161221b61156182612862565b60ff8096161461261f5761224261223185612862565b60ff165f52600a60205260405f2090565b54938460b01c906001821615612630575060021661261f5761226661223182612862565b54908160b01c906001821615612630575060021661261f5784608087019461228d86612892565b15612610576122a1828260a01c1696612892565b156126065760a81c16935b6122f96122e48760e08a01946122c186612892565b156125f7576122d5828260a01c1696612892565b156125ed5760a81c16926112da565b905460039190911b1c6001600160a01b031690565b906020958689019761230d6104218a6127af565b6001600160a01b0394851614801595906125dd575b50505082156125b6575b50506125a657610180850193612357612344866128f4565b6123516101a089016127af565b90614f4a565b93612367610421610421846127af565b83516370a0823160e01b8082523060048084019190915296919490929091908490869060249082905afa948515610621575f95612587575b50600160a21b6123b2610421808d6127af565b175f5d6123c46104216104218c6127af565b6123d9610c966123d3856127af565b93612842565b6123e3363661290d565b929093813b1561035d575f8b61240e82968d519889978896879563701195a160e11b87528601612948565b03925af180156106215761256e575b505f5c61255e576124506104216104218361244b8d61244561243f8a986127af565b916127af565b90615033565b6127af565b8551928352308784019081528391908290819060200103915afa918215610621575f92612531575b5050818111156124f457039461012001612494610c9682612842565b86106124e5575050506001600160601b036124ae836128f4565b166124bd575b5050905f60035d565b6124d86124cc6124de936128f4565b6001600160601b031690565b906150fb565b5f806124b4565b859291610d736106d292612842565b82846106d26125066101208b01612842565b9251637ebbeb5b60e11b81525f9281019283526001600160801b039093166020830152829160400190565b6125509250803d10612557575b61254881836120bc565b8101906128fe565b5f80612478565b503d61253e565b8451632691f80560e11b81528690fd5b8061257b612581926120a4565b806107ee565b5f61241d565b61259f919550843d86116125575761254881836120bc565b935f61239f565b516306b7c75960e31b8152600490fd5b6125c59192506122e4906112da565b906125d2610421876127af565b911614155f8061232c565b81169116141592505f8080612322565b60a01c16926112da565b6122d5828260a81c1696612892565b60a01c16936122ac565b6122a1828260a81c1696612892565b81516306b7c75960e31b8152600490fd5b8361263d6106d292612862565b9051637d9072dd60e01b815260ff90911660048201529081906024820190565b815163162908e360e11b8152600490fd5b5061267f610c966101208501612842565b156121f8565b6001600160601b03915061269883612842565b16115f6121f0565b6126ac6106d2916127af565b6040516349b2b7e560e01b81526001600160a01b0390911660048201529081906024820190565b6040516313d0ff5960e31b8152600490fd5b610164356001600160401b038116810361035d5790565b610184356001600160401b038116810361035d5790565b6101a4356001600160401b038116810361035d5790565b356001600160401b038116810361035d5790565b60c4356108c581610361565b60a4356108c581610361565b610264356108c581610361565b6004356108c581610361565b610144356108c581610361565b6101c4356108c581610361565b6084356108c581610361565b610164356108c581610361565b6101e4356108c581610361565b356108c581610361565b6101c4356001600160801b038116810361035d5790565b6101e4356001600160801b038116810361035d5790565b60e4356001600160801b038116810361035d5790565b610104356001600160801b038116810361035d5790565b610124356001600160801b038116810361035d5790565b610144356001600160801b038116810361035d5790565b356001600160801b038116810361035d5790565b6004356108c581610352565b356108c581610352565b6024356108c581610372565b610144356108c581610372565b610124356108c581610372565b356108c581610372565b6044356108c581611918565b6064356108c581611918565b6084356108c581611918565b610244356108c581611918565b610224356108c581611918565b6101a4356108c581611918565b6101c4356108c581611918565b356108c581611918565b9081602091031261035d575190565b9190918260041161035d57821161035d576004916003190190565b908060209392818452848401375f828201840152601f01601f1916010190565b6108c5949260609260018060a01b0316825260208201528160408201520191612928565b90916040602092826020820160208352520192915f5b828110612990575050505090565b90919293828060019287356129a481610361565b848060a01b03168152019501910192919092612982565b60208183031261035d578051906001600160401b03821161035d570181601f8201121561035d5780516129ed8161211c565b926129fb60405194856120bc565b8184526020828401011161035d576108c5916020808501910161142b565b5f1981019190821161208b57565b9190820391821161208b57565b9061270f820180921161208b57565b9190820180921161208b57565b61a4b14614612a5d574390565b60405163a3b1b31d60e01b815260208160048160645afa908115610621575f91612a85575090565b6108c5915060203d6020116125575761254881836120bc565b60035c610ba157600160035d5f805460a01c60ff166126d357612aca612ac26126e5565b61218e6126fc565b612ad5612231612856565b549160018360b01c1615613065576001600160a01b0383811681612af761273e565b16612ff0575b62ffffff80612b0a61309e565b16612f9d575b506001600160601b03612b2161289c565b16158015612f8b575b8015612f79575b612df357612b4061042161274a565b15612f675761ffff9461271086612b556130aa565b16118015612f53575b611dc957612b6d6124cc6128c0565b151580612f29575b611dc957612b846124cc6128cd565b151580612eff575b611dc9575f612b9c6124cc6128c0565b15612ed25750612bf2612bb8612bb06128c0565b612351612756565b915b612bc261286c565b612bca61289c565b612bd26128a8565b612bda6128b4565b91612be361274a565b93612bec612878565b956153f0565b969093612c006124cc61289c565b91612c096130aa565b16151580612eae575b612e7457612c1e612885565b612e26575b506001600160801b039081612c366127b9565b16612cb8575b5050507f12923c1f94068f1f652d9e3c07218cd0b83352b9f62a05bc09c3226aeca70b9e82612c6961286c565b612cac612c74612713565b888a60405195869586936080936001600160401b03939796929760a08701981515875260208701526040860152606085015216910152565b0390a29291905f60035d565b80612ce1612cdc612ce693612cd7612cd1610c966127b9565b8a6130e5565b612a43565b612a19565b6130f8565b80881115612e05578703908111612df357612d0f612d1d91612d09610c966127d0565b906130e5565b670de0b6b3a7640000900490565b612d286124cc6128c0565b612d92575b612d3b610d306124cc6128cd565b8110612d715750848015801590612d68575b612d58575b81612c3c565b612d61916150fb565b5f84612d52565b50341515612d4d565b60405163ed500c7d60e01b8152600481019190915260248101869052604490fd5b9450612db3612dab612da56106656130bc565b876130e5565b612710900490565b612dbe6124cc6128c0565b80821015612deb5750945b3415158681612de1575b5015612d2d57349550612d2d565b905034105f612dd3565b905094612dc9565b60405163162908e360e11b8152600490fd5b604051631d6b870560e21b8152600481018990526024810191909152604490fd5b612e2f84615352565b90612e3b61042161274a565b90821603612c2357612e4b61274a565b60405163160bdb6d60e01b81526001600160a01b03928316600482015291166024820152604490fd5b84612e8f612dab612e8a85612d096106656130aa565b612a34565b6040516305c1221360e41b815260048101929092526024820152604490fd5b50612eb8856130ce565b612ecc612ec66106656130aa565b846130e5565b11612c12565b9034612ee157612bf290612bba565b6040516375625a6160e11b81523460048201525f6024820152604490fd5b506001600160801b03612f106127b9565b161580612b8c5750612f23610c966127d0565b15612b8c565b506001600160801b03612f3a6127b9565b161580612b755750612f4d610c966127d0565b15612b75565b5061251c86612f606130bc565b1611612b5e565b604051632d4eeeb360e21b8152600490fd5b50612f856124cc6128b4565b15612b31565b50612f976124cc6128a8565b15612b2a565b612fa6826153a6565b90612fba612fb261309e565b62ffffff1690565b9082161115612b1057612fcb61309e565b60405163ec3fc98560e01b815262ffffff928316600482015291166024820152604490fd5b612ff981615352565b61300161286c565b156130515761301161042161273e565b838216105b6130205750612afd565b61302861273e565b6040516316eb87cf60e21b81526001600160a01b03928316600482015291166024820152604490fd5b61305c61042161273e565b83821611613016565b6106d2613070612856565b604051637d9072dd60e01b815260ff90911660048201529081906024820190565b62ffffff81160361035d57565b60e4356108c581613091565b6101043561ffff8116810361035d5790565b6102043561ffff8116810361035d5790565b906127109182810292818404149015171561208b57565b8181029291811591840414171561208b57565b8115613102570490565b634e487b7160e01b5f52601260045260245ffd5b90602090818382031261035d5782356001600160401b039384821161035d570181601f8201121561035d5780359384116120b7578360051b906040519461315f858401876120bc565b8552838086019282010192831161035d578301905b828210613182575050505090565b838091833561319081610361565b815201910190613174565b80518210156112eb5760209160051b010190565b600160ff1b811461208b575f0390565b90916101208335936131d085610361565b6001600160a01b0394851684528460208201356131ec81610361565b16602085015262ffffff604082013561320481613091565b1660408501526060810135928360020b80940361035d57610140956080613264935f966060890152013561323781610361565b1660808601528051151560a0860152602081015160c0860152604001516001600160a01b031660e0850152565b806101008401528201520190565b600f0b60016001607f1b0319811461208b575f0390565b6001600160a01b03915f5c83811692919060a01c60ff1683158015613904575b80156138ed575b6138c6576007905f805d146136f657610200116136e1576020908181019360c08201916132dc83612892565b60e08201956132f56132f0610c9689612842565b6131af565b9461330361014085016127af565b9561331661330f6120fd565b9415158552565b838801526001600160a01b0390951660408084019190915294855198633cf3645360e21b8a52878a8061334e600497858984016131bf565b03815f875af1998a15610621575f9a6136c2575b508960801d600f0b99600f0b61337783612892565b156136bb578a5b61338784612892565b156136b35750995b80600f0b5f8112908115916136a1575b508015613694575b61368257610c966001600160801b036133c8610c96610c966133d095613272565b9c169a612842565b8a11613672576133df82612892565b15613664576133f66133f0826127af565b92612892565b1561364f57506134156101e061340d8887016127af565b955b01612892565b156134f257813b1561035d578551637a94c56560e11b8152308482019081529186166020830152604082018a9052905f9082908190606001038183865af18015610621576134df575b50803b1561035d578451630ab714fb60e11b815230928101928352939092166020820152604081018690529194915f9186918290849082906060015b03925af1918215610621576108c594610b33936134cc575b505b51948593840160209093929193604081019481520152565b8061257b6134d9926120a4565b5f6134b2565b8061257b6134ec926120a4565b5f61345e565b90969391929181166135af57508351630476982d60e21b8152858184818b8b5af1801561062157613592575b505b853b1561035d578351630b0d9c0960e01b81526001600160a01b0390911691810191825230602083015260408201839052945f918691908290849082906060015b03925af1918215610621576108c594610b339361357f575b506134b4565b8061257b61358c926120a4565b5f613579565b6135a890863d88116125575761254881836120bc565b505f61351e565b863b1561035d578451632961046560e21b81526001600160a01b0382168482019081525f90829081906020010381838c5af18015610621576135fa928a928a9261363c575b506157d0565b8351630476982d60e21b8152858184815f8b5af180156106215761361f575b50613520565b61363590863d88116125575761254881836120bc565b505f613619565b8061257b613649926120a4565b5f6135f4565b6101e061365e613415926127af565b9561340f565b6133f66133f08887016127af565b865163162908e360e11b81528490fd5b87856106d26125066101008a01612842565b505f8b600f0b13156133a7565b60016001607f1b03191490505f61339f565b90509961338f565b809a61337e565b6136da919a50883d8a116125575761254881836120bc565b985f613362565b6040516001623661ab60e11b03198152600490fd5b9061370391810190613116565b908151915f5b83811061371d5750505050506108c5612137565b61373761372a828461319b565b516001600160a01b031690565b60408051627eeac760e11b815230600480830191909152838916602483018190526020959493909290919086816044818c5afa968715610621575f976138a7575b50508561378e575b505050506001915001613709565b873b1561035d578151637a94c56560e11b81523082820190815260208101859052604081018890525f90829081906060010381838d5af1801561062157613894575b50873b1561035d578151630b0d9c0960e01b81526001600160a01b039094169084019081525f80516020615df18339815191526020820152604081018690529294925f90869081906060010381838b5af1948515610621576138755f80516020615df18339815191529489937fc18613405a486687cc9d23b7f5d9d388b4da9e527832f1a50af31ea9fef527b593600199613881575b50519081529081906020820190565b0390a45f808080613780565b8061257b61388e926120a4565b5f613866565b8061257b6138a1926120a4565b5f6137d0565b6138be929750803d106125575761254881836120bc565b945f80613778565b604051633f995deb60e11b81523360048201526001600160a01b0385166024820152604490fd5b50600281141580156132b0575060078114156132b0565b50833314156132a9565b61ffff9081165f19019190821161208b57565b9060035c610ba157600160035d5f5460a01c60ff166126d35761395761394a610140840161272a565b61218e610160850161272a565b604091828101926001600160801b038061397086612842565b1615908115613e4a575b8115613e32575b8115613e1a575b8115613e01575b8115613ddf575b50613dcf576001600160a01b039160a081019190836139b4846127af565b16158015613db8575b613da7576139ca81612862565b9160c08201936139dc61156186612862565b60ff8095161461261f576139f261223184612862565b54958660b01c6001811615613d9a57600216613d8957613a1461223187612862565b54908160b01c6001811615613d7c57600216613d6b57871690610180850196613a3f612344896128f4565b9680602088019a613a4f8c612892565b15613d615760a01c16905b808060e08a0195613a6a87612892565b15613d585760a81c165b16911603613d475792613b50928b87879694613ada839996613a958f612892565b15613d2557613ad3613ac0611561613acd610421610100613ac6613ac0610c96600160a81b9d612842565b60a01b90565b99016127af565b93612862565b1791612892565b15613d1257600160a81b613afe613af8610c966101208e5b01612842565b60b01b90565b911717918317600560a01b175f5d60015d60025d613b30613b2a610c96613b248d612892565b98612842565b926127af565b915f8451809681958294630251596160e31b845260049b308d8601613e7c565b03925af1908115610621575f905f92613ce2575b505f5c613cd357613b7488612892565b15613cc957613b838198612892565b15613cc257505b5f8713801590613cb8575b613ca757613ba5610c968a612842565b8711613c9957613bb4906131af565b9760608401613bc5610c9682612842565b8a10613c8a5750610c96613bd891612842565b926080613be5858b6130e5565b910190613bfd88613bf8610c9685612842565b6130e5565b11613c495750505083906001600160601b03613c18856128f4565b16613c2a575b5050505091905f60035d565b612ce16124d892613bf86124cc613c40976128f4565b5f808281613c1e565b88929187613c596106d293612842565b91516304c4f9a160e01b815293840194855260208501526001600160801b0316604084015290918291606090910190565b836106d284610d738d94612842565b505163162908e360e11b8152fd5b509161250660606106d29201612842565b505f811215613b95565b9050613b8a565b613b838298612892565b505051632691f80560e11b8152fd5b9050613d049150823d8411613d0b575b613cfc81836120bc565b810190613e66565b905f613b64565b503d613cf2565b5f613afe613af8610c966101208e613af2565b613ad3613ac0611561613acd610421610100613ac6613ac0610c965f9d612842565b84516306b7c75960e31b8152600490fd5b60a01c16613a74565b60a81c1690613a5a565b83516306b7c75960e31b8152600490fd5b6106d28561263d8a612862565b82516306b7c75960e31b8152600490fd5b6106d28461263d87612862565b8151632d4eeeb360e21b8152600490fd5b50613dc961042161010083016127af565b156139bd565b5163162908e360e11b8152600490fd5b69ffffffffffffffffffff9150613df96101208501612842565b16115f613996565b9050613e13610c966101208501612842565b159061398f565b9050613e2b610c9660808501612842565b1590613988565b9050613e43610c9660608501612842565b1590613981565b90506001600160601b0381613e5e87612842565b16119061397a565b919082604091031261035d576020825192015190565b6001600160a01b039182168152911515602083015260408201929092529116606082015260a0608082018190525f9082015260c00190565b60035c610ba157600160035d5f5460a01c60ff166126d357613ed7612ac26126e5565b613f01610a516103ee613ee8612763565b6001600160a01b03165f90815260066020526040902090565b6141c95760409081516020810190613f1c81610b33846141fb565b519020613f346103ee825f52600560205260405f2090565b6141b057613f50610a516103ee835f52600960205260405f2090565b61419757506001600160801b0380613f666127e7565b161590811561417d575b50801561416b575b8015614159575b61265d576001600160a01b03613f9361276f565b1615613da757613fac613fa46128da565b61235161277c565b600160a11b613fbd61042180612763565b175f5d613ffa5f613fd2610421610421612763565b613fdc363661290d565b91908388518096819582946348c8949160e01b84526004840161426c565b03925af1908115610621575f9161413f575b505f5c61412e578060208061402693518301019101613e66565b9390918215801561411b575b6140e057614041610c966127e7565b9161404c83876130e5565b61405b85613bf8610c96612814565b1161409e57506001600160601b036140716128da565b16614081575b505091905f60035d565b6124d861409792612ce185613bf86124cc6128da565b5f80614077565b856106d285926140ac612814565b90519384936304c4f9a160e01b8552600485019160409194936001600160801b039160608501968552602085015216910152565b50836106d26140ed6127fd565b9251637ebbeb5b60e11b815260048101929092526001600160801b0390921660248201529081906044820190565b50614127610c966127fd565b8510614032565b8351632691f80560e11b8152600490fd5b61415391503d805f833e610b8881836120bc565b5f61400c565b50614165610c96612814565b15613f7f565b50614177610c966127fd565b15613f78565b60016001607f1b03915061418f6127e7565b16115f613f70565b8251637d9072dd60e01b81526004810191909152602490fd5b8251630b397e5560e01b81526004810191909152602490fd5b6106d26141d4612763565b60405163011ed42f60e31b81526001600160a01b0390911660048201529081906024820190565b9060a082019160243561420d81610361565b6001600160a01b0390811682528060443561422781610361565b16602083015262ffffff60643561423d81613091565b166040830152608435908160020b80920361035d57608091606084015260a43561426681610361565b16910152565b9160206108c5938181520191612928565b905f906143286101609460a061014093803561429881610361565b600180841b0380911688528060208301356142b281610361565b1660208901528060408301356142c781610361565b16604089015260608201356142db81610361565b16606088015262ffffff60808201356142f381613091565b166080880152013560a08601528051151560c0860152602081015160e0860152604001516001600160a01b0316610100850152565b806101208401528201520190565b906001600160a01b035f5c818116929060a01c60ff1683158015614844575b801561482d575b6138c6576008905f805d1461465e57610220116136e1576020908184019061438c610421610421608088016127af565b9460e0810161439a81612892565b906101008301936143b06132f0610c9687612842565b956143be61016086016127af565b966143d16143ca6120fd565b9515158652565b848901526001600160a01b0390961660408085019190915295878751809b63668660e760e11b8252815f8161440b60049a888c840161427d565b03925af1998a15610621575f9a61463f575b508960801d600f0b99600f0b61443284612892565b15614638578a5b61444285612892565b156146305750995b80600f0b5f81129081159161461e575b508015614611575b6145ff57610c966001600160801b03614483610c96610c9661448b95613272565b9c1697612842565b8a116136725761449a83612892565b156145f1576144b16144ab826127af565b93612892565b156145e257506144c861020061340d8887016127af565b156145745750863b1561035d578451633dae446f60e21b8152308382019081526001600160a01b03909216602083015260408201899052905f90829081906060010381838b5af1801561062157614561575b50853b1561035d578351636361ddf360e11b8152309181019182526001600160a01b0390921660208201526040810183905290945f9186919082908490829060600161349a565b8061257b61456e926120a4565b5f61451a565b91929181166135af57508351630476982d60e21b8152858184818b8b5af18015610621576135925750853b1561035d578351630b0d9c0960e01b81526001600160a01b0390911691810191825230602083015260408201839052945f91869190829084908290606001613561565b61020061365e6144c8926127af565b6144b16144ab8887016127af565b87856106d26125066101208a01612842565b505f8b600f0b1315614462565b60016001607f1b03191490505f61445a565b90509961444a565b809a614439565b614657919a50883d8a116125575761254881836120bc565b985f61441d565b9261466c9193810190613116565b908151915f5b8381106146865750505050506108c5612137565b61469361372a828461319b565b60408051633de222bb60e21b8152306004808301919091526001600160a01b03841660248301526020949392909185816044818b5afa958615610621575f9661480e575b5050846146ec575b5050506001915001614672565b863b1561035d578051633dae446f60e21b8152308382019081526001600160a01b0385166020820152604081018790525f90829081906060010381838c5af18015610621576147fb575b50863b1561035d578051630b0d9c0960e01b81526001600160a01b0384169281019283525f80516020615df183398151915260208401526040830186905294915f90869081906060010381838b5af190811561062157895f80516020615df1833981519152946147dd7fc18613405a486687cc9d23b7f5d9d388b4da9e527832f1a50af31ea9fef527b5936001998c966147e8575b50519283921695829190602083019252565b0390a45f80806146df565b8061257b6147f5926120a4565b5f6147cb565b8061257b614808926120a4565b5f614736565b614825929650803d106125575761254881836120bc565b935f806146d7565b506003811415801561435c5750600881141561435c565b5083331415614355565b60035c610ba157600160035d5f5460a01c60ff166126d3576148796148716126fc565b61218e612713565b61488a610a516103ee613ee8612763565b6141c95761489f610a516103ee613ee8612789565b614aba57604090815160208101906148ba81610b3384614ac5565b5190206148d26103ee825f52600560205260405f2090565b6141b0576148ee610a516103ee835f52600960205260405f2090565b61419757506001600160801b03806149046127fd565b1615908115614aa0575b508015614a8e575b8015614a7c575b61265d576001600160a01b03614931612795565b1615613da75761494a6149426128e7565b6123516127a2565b600360a01b61495b61042180612763565b175f5d6149985f614970610421610421612763565b61497a363661290d565b9190838851809681958294638154831960e01b84526004840161426c565b03925af1908115610621575f91614a62575b505f5c61412e57806020806149c493518301019101613e66565b93909182158015614a4f575b614a42576149df610c966127fd565b916149ea83876130e5565b6149f985613bf8610c9661282b565b11614a3457506001600160601b03614a0f6128e7565b16614a1e57505091905f60035d565b6124d861409792612ce185613bf86124cc6128e7565b856106d285926140ac61282b565b50836106d26140ed612814565b50614a5b610c96612814565b85106149d0565b614a7691503d805f833e610b8881836120bc565b5f6149aa565b50614a88610c9661282b565b1561491d565b50614a9a610c96612814565b15614916565b60016001607f1b039150614ab26127fd565b16115f61490e565b6106d26141d4612789565b9060c0820191602435614ad781610361565b6001600160a01b03908116825280604435614af181610361565b16602083015280606435614b0481610361565b166040830152608435614b1681610361565b16606082015262ffffff60a435614b2c81613091565b16608082015260a060c435910152565b5f5c80614b685750604c36141580614b5d575b6136e157614b5b615a0e565b565b506060361415614b4f565b6001600160a01b039080821633819003614da75760ff8260a01c166001809360a81c161515908381148015614d9d575b15614be957505f805d60443610614bda5715614bd157600435915b5f831315612df3575c928360a01c8311612df357614b5b93166157d0565b60243591614bb3565b63162908e360e11b5f5260045ffd5b909391929190600503614d76575f805d60443610614bda5760049315614d6d578335905b5f821315614d5c5760025c835c60a01c8311614d4b5760ff8160a01c1692848260a81c16151594614c498560ff165f52600a60205260405f2090565b5494818660b01c1615614d2a575091614cd5614cb75f938695614c826122e460ff8b9a60409d9c169a8c8a14614d215760a01c166112da565b898714614d1b57600160a81b5b8917600360a11b17875d8716601086901c69ffffffffffffffffffff60a01b1617905d6131af565b8751630251596160e31b8152988997889687951692918c8601613e7c565b03925af1801561062157614cfd575b505f5c614cee5750565b604051632691f80560e11b8152fd5b614d159060403d604011613d0b57613cfc81836120bc565b50614ce4565b86614c8f565b60a81c166112da565b604051637d9072dd60e01b815260ff909116818a0190815281906020010390fd5b60405163162908e360e11b81528690fd5b60405163162908e360e11b81528590fd5b60243590614c0d565b604051633f995deb60e11b81523360048201526001600160a01b0384166024820152604490fd5b5060068114614b98565b604051633f995deb60e11b81523360048201526001600160a01b03919091166024820152604490fd5b60ff60019116019060ff821161208b57565b9060ff614dff8360018060a01b03165f52604c60205260405f2090565b541680614edc575060ff5f5460c81c16916040831015614eca5782614ea4614e26826112da565b939060018060a01b038083169582549060031b9187831b921b1916179055614e6e614e5084614dd0565b5f805460ff60c81b191660c89290921b60ff60c81b16919091179055565b614e95614e7a84614dd0565b6001600160a01b039092165f908152604c6020526040902090565b9060ff1660ff19825416179055565b7f9dcfac8d717184abd0c99f71a6df27a431a8b90424819388f79cc915a9b8ca4f5f80a3565b60405163ba22468f60e01b8152600490fd5b9091505f190160ff811161208b5790565b614ef5612a50565b818111614f28575050804211614f085750565b6040516302a07ebf60e31b81524260048201526024810191909152604490fd5b604051632e7f455960e11b815260048101919091526024810191909152604490fd5b6001600160601b038082169081614f68575050505034612ee1575f90565b60015460a01c908116821161500957503411614fe057506001600160a01b038116614f9257504190565b6001600160a01b0381165f908152600760205260409020614fb690610a51906103ee565b614fbd5790565b604051636913cd1760e01b81526001600160a01b03919091166004820152602490fd5b6040516375625a6160e11b81523460048201526001600160601b03919091166024820152604490fd5b60405162e5c91360e41b81526001600160601b038481166004830152919091166024820152604490fd5b61503d8282615d09565b91821580615094575b615066575b50501561505457565b6040516312171d8360e31b8152600490fd5b9091506150738183615d09565b9182615083575b50505f8061504b565b61508d9250615d09565b5f8061507a565b505f615046565b90916150a8818484615d42565b928315806150f2575b6150c0575b5050501561505457565b909192506150ce8184615d09565b92836150e0575b5050505f80806150b6565b6150ea9350615d42565b5f80806150d5565b508115156150b1565b60015460a01c8083116151b45750478211615193575f5460a81c63ffffffff169082615159575b5081341161512e575050565b5f80808093615141953403903390f11590565b61514757565b604051633c31275160e21b8152600490fd5b6001600160a01b038116156109a0575f808080866151779587f11590565b615181575f615122565b6040516301a800c360e51b8152600490fd5b50604051631b3a386160e11b81524760048201526024810191909152604490fd5b60405162e5c91360e41b8152600481018490526001600160601b03919091166024820152604490fd5b90929391936151f78260ff165f52600a60205260405f2090565b549160018360b01c1615615335575060018060a01b039061522a6122e460ff84861695885f14614d215760a01c166112da565b86158015615325575b612df35782821615612f67575f92861561531f57600160a81b5b8517600160a01b17845d8760a01b91161760015d61528760409384928351948580948193630251596160e31b83528c8c3060048601613e7c565b03925af1908115610621575f905f926152ff575b505f5c6152ee5784156152e75780945b156152df5750935b5f84138015906152d5575b61265d576152cc84956131af565b9311613dcf5750565b505f8512156152be565b9050936152b3565b81946152ab565b8251632691f80560e11b8152600490fd5b90506153189150823d8411613d0b57613cfc81836120bc565b905f61529b565b8361524d565b506001600160601b038711615233565b604051637d9072dd60e01b815260ff919091166004820152602490fd5b5f600481602093633850c7bd60e01b82525afa5f5190153d811561539b575b50801561538f575b612f67576001600160a01b0316908115612f6757565b508060a01c1515615379565b60209150105f615371565b5f60048160209363ddca3f4360e01b82525afa5f5190153d81156153e5575b5080156153d9575b611dc95762ffffff1690565b508060181c15156153cd565b60209150105f6153c5565b9692959294909392906001600160a01b038515615779576154196122e460ff8b60a01c166112da565b906001600160601b03809516998a94615705575b60028160b01c1615159384918c8a5f965f9861566b575b915f8760409593615491979581841461566557600160a81b5b86841617600160a01b17845d828560a01b91161760015d8651630251596160e31b8152978896879586933060048601613e7c565b0393165af1908115610621575f905f92615643575b505f5c61563157891561562a5780995b156156225750905b5f8913801590615618575b6155f157889b8911612df357156155de57506040516370a0823160e01b81523060048201529160209183916024918391165afa908115610621575f916155bf575b50818111156155985703955b828116871061556e57508361552e61553692886130e5565b9284166130e5565b1161553f575050565b6040516304c4f9a160e01b81526004810185905260248101929092526001600160601b03166044820152606490fd5b604051637ebbeb5b60e11b8152600481018890526001600160601b03919091166024820152604490fd5b604051637ebbeb5b60e11b81525f60048201526001600160601b0389166024820152604490fd5b6155d8915060203d6020116125575761254881836120bc565b5f61550a565b9150506155eb91506131af565b95615516565b604051637ebbeb5b60e11b81525f60048201526001600160601b038c166024820152604490fd5b505f8212156154c9565b9050906154be565b81996154b6565b604051632691f80560e11b8152600490fd5b905061565e915060403d604011613d0b57613cfc81836120bc565b905f6154a6565b8361545d565b97505050909350885f146156f35761568b6122e460ff8360a81c166112da565b6040516370a0823160e01b81523060048201529094602082602481888a165afa928315610621578e5f878e6154919760409784916156d4575b509b939597509395505050615444565b6156ed915060203d6020116125575761254881836120bc565b5f6156c4565b61568b6122e460ff8360a01c166112da565b6040516370a0823160e01b81523060048201526020816024818787165afa908115610621575f9161575a575b506001811115612df35761574490612a19565b808c11615752575b5061542d565b9a505f61574c565b615773915060203d6020116125575761254881836120bc565b5f615731565b6154196122e460ff8b60a81c166112da565b60ff5f5460c81c165f5b8181106157a6575050614b5b61598c565b60408110156112eb57600c810154600191906157ca906001600160a01b031661580d565b01615795565b9160446020925f926040519163a9059cbb60e01b83526004830152602482015282855af1903b1515165f511515601f3d11163d1517161561505457565b6001600160a01b03811680158015615983575b61597f5760205f60246040516370a0823160e01b815230600482015282805285620186a0fa5f5190153d8115615974575b5061593e5780156159395760205f604460405163a9059cbb60e01b8152825f80516020615df1833981519152978860048401528660248401528180526203d090f13d5f5182615906575b5050156158d0576040519081527f11dd463c4f2edd676b85f050130c7ab2f5832f52becb5444b09a92404aa1498a90602090a3565b6040519081529091507f72e3a1e172b1c3bdcd3ea2e8966a5e46cd4488ec3c58a2e720dbb9d7ff5489b69080602081015b0390a2565b8115925090821561591b575b50505f8061589b565b6020111591508161592f575b505f80615912565b905015155f615927565b505050565b5090507f72e3a1e172b1c3bdcd3ea2e8966a5e46cd4488ec3c58a2e720dbb9d7ff5489b66040518061590181905f602083019252565b60209150105f615851565b5050565b50813b15615820565b478015615a0b575f80516020615df1833981519152905f80808084865af1156159dc5760207fc4825c2033e49b7d8db9d453f0a5953dc550c9452166b576df9f456893f1695f91604051908152a2565b7f36faeb7bcbcb105f855b8a321ded73f77deb92d13404732fec0aefd84b801c339150602090604051908152a1565b50565b60035c610ba1575f546001600160a01b03908181163303615cb4575b60a01c60ff166126d3575f905f358060f81c9260ff8260f01c16916001600160601b039182808360901c169260301c16601a3596868860a01c9816603a3560603614615ca7575b60f4831615801590615c9c575b615c8d575b615a9963ffffffff8260c01c168260e01c614eed565b615aae8860ff165f52600a60205260405f2090565b549760018960b01c1615615335575085158015615c85575b8015615c7d575b612df3578115612f675760108316615c22575b6002831615615c1a5760701c69ffffffffffffffffffff16985b5f968a169485151597885f14615bd8575092615901969492615b6f92615b5460089d7f12923c1f94068f1f652d9e3c07218cd0b83352b9f62a05bc09c3226aeca70b9e9d9c9b99976004861615155f14615bd05790614f4a565b945b600160035d876001851615159e8f95161515948c6153f0565b9390925f95615bad575b5050505f60035d6040519586951697859094935f9360809360a0840197151584526020840152604083015260608201520152565b615bc892955090612ce184615bc1936130e5565b80946150fb565b5f8080615b79565b505f90614f4a565b9299989795939a5050949234612ee1576008997f12923c1f94068f1f652d9e3c07218cd0b83352b9f62a05bc09c3226aeca70b9e9961590197615b6f93615b56565b505f98615afa565b888516615c308a8a16615352565b6001851615615c7357818b8216105b615c4a575050615ae0565b6040516316eb87cf60e21b81526001600160a01b03918216600482015291166024820152604490fd5b818b821611615c3f565b508915615acd565b508315615ac6565b615c978584615d7b565b615a83565b50604c361415615a7e565b604c3560601c9450615a71565b335f908152600360205260409020615ccf90610a51906103ee565b80615ceb575b15615a2a576040516282b42960e81b8152600490fd5b50600154615d01906001600160a01b0316610421565b331415615cd5565b905f60446020926040519063095ea7b360e01b8252600482015282602482015282855af1903b1515165f511515601f3d11163d15171690565b9160446020925f926040519163095ea7b360e01b83526004830152602482015282855af1903b1515165f511515601f3d11163d15171690565b601481169060e0811615801590615de6575b8015615dd7575b6136e157600482149081615dcb575b506136e1576010149081615db9575b506136e157565b6001600160a01b03161590505f615db2565b6002915016155f615da3565b50606036148215151415615d94565b5060148214615d8d56fe000000000000000000000000f64c86a778b4a398a0e08565e2a77c91c88ce8959fdbc2d48b8a0db2f62663bf9312ad02f5b1f6414ad600b55a247d09aeec3ea2a164736f6c6343000818000a';
+const RUNTIME = '0x' + CREATION.slice(2 + (PIN.creationBytes - PIN.runtimeBytes) * 2);
+
+// ---------------------------------------------------------------- pure helpers
+const strip0x = h => (h.startsWith('0x') || h.startsWith('0X')) ? h.slice(2) : h;
+const lc = a => String(a || '').toLowerCase();
+function pad32(h) { h = strip0x(h).toLowerCase(); if (h.length > 64) throw new Error('value too wide'); return h.padStart(64, '0'); }
+const encAddr = a => { if (!/^0x[0-9a-fA-F]{40}$/.test(a)) throw new Error('bad address ' + a); return pad32(a); };
+const encUint = n => pad32(BigInt(n).toString(16));
+function toBytes(h) { h = strip0x(h); if (h.length % 2) throw new Error('odd hex'); const o = new Uint8Array(h.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
+function toHex(b) { let s = '0x'; for (let i = 0; i < b.length; i++) s += b[i].toString(16).padStart(2, '0'); return s; }
+const word = (h, i) => strip0x(h).slice(i * 64, i * 64 + 64);
+const wAddr = w => '0x' + w.slice(24);
+const wBig = w => BigInt('0x' + (w || '0'));
+const shortAddr = a => a ? a.slice(0, 8) + '…' + a.slice(-6) : '—';
+
+const RC = [0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n, 0x000000000000808bn, 0x0000000080000001n,
+  0x8000000080008081n, 0x8000000000008009n, 0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
+  0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n, 0x8000000000008002n, 0x8000000000000080n,
+  0x000000000000800an, 0x800000008000000an, 0x8000000080008081n, 0x8000000000008080n, 0x0000000080000001n, 0x8000000080008008n];
+const ROT = [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14];
+function keccak256(bytes) {
+  const rate = 136, M = (1n << 64n) - 1n, A = new Array(25).fill(0n);
+  const rotl = (v, n) => n === 0 ? v : ((v << BigInt(n)) | (v >> BigInt(64 - n))) & M;
+  const p = new Uint8Array(Math.ceil((bytes.length + 1) / rate) * rate);
+  p.set(bytes); p[bytes.length] ^= 0x01; p[p.length - 1] ^= 0x80;
+  for (let off = 0; off < p.length; off += rate) {
+    for (let i = 0; i < rate / 8; i++) { let lane = 0n; for (let j = 7; j >= 0; j--) lane = (lane << 8n) | BigInt(p[off + i * 8 + j]); A[i] ^= lane; }
+    for (let r = 0; r < 24; r++) {
+      const C = [0, 1, 2, 3, 4].map(x => A[x] ^ A[x + 5] ^ A[x + 10] ^ A[x + 15] ^ A[x + 20]);
+      for (let x = 0; x < 5; x++) { const D = C[(x + 4) % 5] ^ rotl(C[(x + 1) % 5], 1); for (let y = 0; y < 25; y += 5) A[x + y] ^= D; }
+      const B = new Array(25);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) B[y + 5 * ((2 * x + 3 * y) % 5)] = rotl(A[x + 5 * y], ROT[x + 5 * y]);
+      for (let y = 0; y < 25; y += 5) for (let x = 0; x < 5; x++) A[x + y] = B[x + y] ^ ((~B[(x + 1) % 5 + y] & M) & B[(x + 2) % 5 + y]);
+      A[0] ^= RC[r];
+    }
+  }
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 4; i++) { let lane = A[i]; for (let j = 0; j < 8; j++) { out[i * 8 + j] = Number(lane & 0xffn); lane >>= 8n; } }
+  return toHex(out);
+}
+function checksum(addr) {
+  const a = strip0x(addr).toLowerCase();
+  const h = strip0x(keccak256(Uint8Array.from(a, c => c.charCodeAt(0))));
+  let out = '0x';
+  for (let i = 0; i < 40; i++) out += parseInt(h[i], 16) >= 8 ? a[i].toUpperCase() : a[i];
+  return out;
+}
+function createAddress(sender, nonce) {
+  let n = BigInt(nonce), nb;
+  if (n === 0n) nb = [0x80];
+  else { const raw = []; while (n > 0n) { raw.unshift(Number(n & 0xffn)); n >>= 8n; } nb = (raw.length === 1 && raw[0] < 0x80) ? raw : [0x80 + raw.length, ...raw]; }
+  const payload = [0x94, ...toBytes(sender), ...nb];
+  return '0x' + keccak256(new Uint8Array([0xc0 + payload.length, ...payload])).slice(26);
+}
+function parseUnits(str, dec) {
+  const s = String(str).trim().replace(/,/g, '');
+  if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Enter a plain number, for example 1.25');
+  const [i, f = ''] = s.split('.');
+  if (f.length > dec) throw new Error('Too many decimal places (max ' + dec + ')');
+  return BigInt(i + f.padEnd(dec, '0'));
+}
+function formatUnits(v, dec, show) {
+  v = BigInt(v); const neg = v < 0n; if (neg) v = -v;
+  const s = v.toString().padStart(dec + 1, '0');
+  const i = s.slice(0, s.length - dec), f = s.slice(s.length - dec);
+  let frac = show === undefined ? f.replace(/0+$/, '') : f.slice(0, show).padEnd(show, '0');
+  const int = show === undefined ? i : i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + int + (frac ? '.' + frac : '');
+}
+function constructorArgs() {
+  return encAddr(OWNER) + encAddr(HOT) + encUint(0x80) + encUint(0) + encUint(BLACKLIST.length) + BLACKLIST.map(encAddr).join('');
+}
+const DEPLOY_DATA = CREATION + constructorArgs();
+const registerData = p => SEL.registerCompactPool + encUint(p.id) + encAddr(p.addr) + encUint(0);
+const approveMorphoData = () => SEL.setApprovedFlashLender + encAddr(MORPHO_BLUE) + encUint(1);
+const transferData = (to, amount) => SEL.transfer + encAddr(to) + encUint(amount);
+
+// ---------------------------------------------------------------- state
+const S = {
+  providers: [], selectedProvider: null, provider: null, walletName: '', account: null, chainId: null, eth: null, busy: false,
+  v2: null, v2ok: false, v2checks: [], pools: {}, bal: null, usdcTracked: false, morphoApproved: false,
+  v1Snap: null, sent: {}, fatal: false, simFailed: false, minBlock: 0n,
+};
+const KEY = 'baseExecutorMigration.v1';
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } },
+  set(patch) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(store.get(), patch))); } catch (e) {} },
+};
+
+// ---------------------------------------------------------------- dom helpers
+const $ = id => document.getElementById(id);
+function el(tag, attrs, kids) {
+  const n = document.createElement(tag);
+  for (const k in (attrs || {})) { if (k === 'text') n.textContent = attrs[k]; else if (k === 'class') n.className = attrs[k]; else n.setAttribute(k, attrs[k]); }
+  for (const c of (kids || [])) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  return n;
+}
+function toast(t) {
+  const n = $('toast'); n.textContent = t; n.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => n.classList.remove('show'), 2200);
+}
+function log(m) {
+  const t = new Date().toISOString().slice(11, 19);
+  const li = el('li', { text: t + 'Z  ' + m }); $('log').appendChild(li); li.scrollIntoView && li.scrollIntoView({ block: 'nearest' });
+}
+function chip(id, kind, text) { const c = $(id); c.className = 'chip' + (kind ? ' ' + kind : ''); c.textContent = text; }
+function msg(id, kind, text) { const m = $(id); m.className = 'status' + (kind ? ' ' + kind : ''); m.textContent = text || ''; if (id === 'msg-wallet' || id === 'msg-read') m.hidden = !text; }
+const txLink = h => el('a', { href: 'https://basescan.org/tx/' + h, target: '_blank', rel: 'noopener', text: h });
+function errText(e) {
+  if (e && (e.code === 4001 || e.code === 'ACTION_REJECTED')) return 'You rejected the request in the wallet. Nothing was sent.';
+  const inner = e && e.data && (e.data.message || (e.data.originalError && e.data.originalError.message));
+  return String((e && (e.shortMessage || e.message)) || e) + (inner ? ' (' + inner + ')' : '');
+}
+const isRevert = e => { const t = (errText(e) + ' ' + JSON.stringify((e && e.data) || '')).toLowerCase(); return (e && e.code === 3) || t.includes('revert'); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- EIP-6963 Rabby-First Provider Discovery
+function scoreProvider(info, prov) {
+  const name = ((info && info.name) || '').toLowerCase();
+  const rdns = ((info && info.rdns) || '').toLowerCase();
+  if (rdns === 'io.rabby' || name.includes('rabby') || (prov && prov.isRabby)) return 100;
+  if (rdns === 'io.metamask' || (name.includes('metamask') && !name.includes('brave'))) return 60;
+  if (name.includes('brave') || (prov && prov.isBraveWallet)) return 20;
+  return 40;
+}
+function renderProviders() {
+  const host = $('providerList');
+  host.textContent = '';
+  if (!S.providers.length) {
+    host.appendChild(el('span', { class: 'chip', text: 'Waiting for Rabby / wallet extension…' }));
+    return;
+  }
+  for (const entry of S.providers) {
+    const active = S.selectedProvider === entry;
+    const btn = el('button', { type: 'button', class: 'provider-chip' + (active ? ' active' : '') });
+    if (entry.icon) btn.appendChild(el('img', { src: entry.icon, alt: '' }));
+    btn.appendChild(document.createTextNode(entry.name + (entry.score === 100 ? ' ★' : '')));
+    btn.addEventListener('click', () => { selectProvider(entry, false); });
+    host.appendChild(btn);
+  }
+}
+function selectProvider(entry, silent) {
+  S.selectedProvider = entry;
+  S.provider = entry ? entry.provider : null;
+  S.walletName = entry ? entry.name : '';
+  S.account = null; S.chainId = null; S.eth = null;
+  if (entry && entry.provider && entry.provider.on && !entry._bound) {
+    entry._bound = true;
+    entry.provider.on('accountsChanged', a => {
+      if (S.selectedProvider !== entry) return;
+      S.account = a && a.length ? lc(a[0]) : null;
+      log('wallet account changed'); refresh();
+    });
+    entry.provider.on('chainChanged', () => {
+      if (S.selectedProvider !== entry) return;
+      log('wallet network changed'); refresh();
+    });
+  }
+  renderProviders();
+  render();
+  if (!silent && entry) log('selected wallet provider: ' + entry.name);
+}
+function registerProvider(entry) {
+  const exists = S.providers.find(x => x.provider === entry.provider || (entry.rdns && x.rdns === entry.rdns));
+  if (exists) return;
+  S.providers.push(entry);
+  S.providers.sort((a, b) => b.score - a.score);
+  if (!S.selectedProvider || entry.score > S.selectedProvider.score) selectProvider(entry, true);
+  else renderProviders();
+}
+function discoverProviders() {
+  window.addEventListener('eip6963:announceProvider', ev => {
+    const d = ev.detail;
+    if (!d || !d.provider) return;
+    registerProvider({
+      name: (d.info && d.info.name) || 'Injected Wallet',
+      rdns: (d.info && d.info.rdns) || '',
+      icon: (d.info && d.info.icon) || '',
+      provider: d.provider,
+      score: scoreProvider(d.info, d.provider),
+    });
+  });
+  try { window.dispatchEvent(new Event('eip6963:requestProvider')); } catch (e) {}
+  setTimeout(() => {
+    if (window.ethereum) {
+      const list = Array.isArray(window.ethereum.providers) ? window.ethereum.providers : [window.ethereum];
+      for (const p of list) {
+        const name = p.isRabby ? 'Rabby Wallet' : (p.isBraveWallet ? 'Brave Wallet' : (p.isMetaMask ? 'MetaMask' : 'Browser Wallet'));
+        registerProvider({ name, rdns: '', icon: '', provider: p, score: scoreProvider({ name }, p) });
+      }
+    }
+    if (!S.providers.length) $('no-wallet').hidden = false;
+  }, 250);
+}
+
+// ---------------------------------------------------------------- chain access (all through the wallet)
+async function rpc(method, params) { return await S.provider.request({ method, params: params || [] }); }
+const ethCall = (to, data, block) => rpc('eth_call', [{ to, data }, block || 'latest']);
+const balanceOf = async (token, who, block) => wBig(word(await ethCall(token, SEL.balanceOf + encAddr(who), block), 0));
+async function pinTag() {
+  const head = BigInt(await rpc('eth_blockNumber'));
+  return '0x' + (head > S.minBlock ? head : S.minBlock).toString(16);
+}
+async function pinned(fn) {
+  let last;
+  for (let i = 0; i < 20; i++) {
+    try { return await fn(await pinTag()); }
+    catch (e) { last = e; if (isRevert(e)) break; await sleep(1500); }
+  }
+  throw last;
+}
+async function waitReceipt(hash, from, n0) {
+  let grace = 0;
+  for (let i = 0; i < 900; i++) {
+    const r = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null);
+    if (r && r.blockNumber) return r;
+    if (grace > 0 && --grace === 0) {
+      const e = new Error('The wallet replaced this transaction (sped up or cancelled), so this page cannot follow it. Press "Re-check".');
+      e.replaced = true; e.n0 = n0; throw e;
+    }
+    if (grace === 0 && n0 !== null && n0 !== undefined && i >= 4 && i % 3 === 1) {
+      const used = await rpc('eth_getTransactionCount', [from, 'latest']).then(x => BigInt(x)).catch(() => null);
+      if (used !== null && used > n0) grace = 12;
+    }
+    await sleep(i < 20 ? 700 : 2000);
+  }
+  throw new Error('No receipt after 30 minutes for ' + hash + '. Press "Re-check".');
+}
+async function requireBase() {
+  if (!S.provider || !S.account) throw new Error('Connect Rabby first.');
+  const cid = lc(await rpc('eth_chainId'));
+  if (cid !== CHAIN_HEX) throw new Error('Wallet is not on Base. Click "Switch to Base".');
+  const acc = await rpc('eth_accounts');
+  if (!acc || lc(acc[0]) !== lc(S.account)) throw new Error('Wallet account changed. Click "Re-check".');
+}
+function requireOwner() { if (lc(S.account) !== OWNER) throw new Error('This step must be signed by the owner account ' + checksum(OWNER) + '. Switch account in Rabby.'); }
+async function simulate(tx, pin) {
+  let last;
+  for (let i = 0; i < (pin ? 12 : 1); i++) {
+    try { return { ok: true, ret: await rpc('eth_call', [tx, pin ? await pinTag() : 'latest']) }; }
+    catch (e) { last = e; if (isRevert(e)) break; await sleep(1500); }
+  }
+  return { ok: false, revert: isRevert(last), text: errText(last) };
+}
+async function sendAndWait(tx, label, opt) {
+  opt = opt || {};
+  const n0 = await rpc('eth_getTransactionCount', [tx.from, 'latest']).then(x => BigInt(x)).catch(() => null);
+  if (!tx.gas) {
+    const est = await rpc('eth_estimateGas', [tx]).then(x => BigInt(x)).catch(() => null);
+    if (est !== null) tx = Object.assign({}, tx, { gas: '0x' + (est * 5n / 4n).toString(16) });
+  }
+  log(label + ': waiting for signature in ' + (S.walletName || 'wallet'));
+  const hash = await rpc('eth_sendTransaction', [tx]);
+  log(label + ': sent ' + hash);
+  if (opt.onHash) opt.onHash(hash);
+  const rc = await waitReceipt(hash, tx.from, n0);
+  if (rc.status !== '0x1') throw new Error(label + ': transaction reverted on-chain (' + hash + '). Nothing else was sent.');
+  const bn = BigInt(rc.blockNumber);
+  if (bn > S.minBlock) S.minBlock = bn;
+  log(label + ': confirmed in block ' + bn);
+  return { hash, rc };
+}
+function noteTx(key, hash) { S.sent[key] = hash; store.set({ sent: S.sent }); }
+
+// ---------------------------------------------------------------- V2 verification
+async function verifyV2(addr, block) {
+  const a = lc(addr), checks = [];
+  const add = (ok, label) => checks.push({ ok: !!ok, label });
+  const code = lc(await rpc('eth_getCode', [a, block || 'latest']));
+  if (code === '0x' || code.length < 4) { add(false, 'There is no contract at this address'); return { ok: false, empty: true, checks }; }
+  add(code === RUNTIME, 'Contract code is byte-for-byte the audited build (' + ((code.length - 2) / 2).toLocaleString('en-US') + ' bytes)');
+  if (code !== RUNTIME) return { ok: false, checks };
+  add(keccak256(toBytes(code)) === PIN.runtimeKeccak, 'Code hash is ' + PIN.runtimeKeccak.slice(0, 10) + '…' + PIN.runtimeKeccak.slice(-6));
+  const rd = (sel, arg) => ethCall(a, sel + (arg || ''), block);
+  const [own, pend, hot, hotOk, tre, paused, bribe, slot6, ...bl] = await Promise.all([
+    rd(SEL.owner), rd(SEL.pendingOwner), rd(SEL.hotExecutor), rd(SEL.executors, encAddr(HOT)), rd(SEL.TREASURY),
+    rd(SEL.paused), rd(SEL.maxBribeWei), rd(SEL.poolSlotById, encUint(EXCLUDED_POOL_ID)),
+    ...BLACKLIST.map(b => rd(SEL.ownPoolBlacklist, encAddr(b))),
+  ]);
+  add(wAddr(word(own, 0)) === OWNER, 'Owner is your account ' + checksum(OWNER));
+  add(wBig(word(pend, 0)) === 0n, 'No ownership transfer is pending');
+  add(wAddr(word(hot, 0)) === HOT, 'Primary signer is ' + checksum(HOT));
+  add(wBig(word(hotOk, 0)) === 1n, 'Primary signer is authorized');
+  add(wAddr(word(tre, 0)) === OWNER, 'Withdrawals can only go to ' + checksum(OWNER));
+  add(wBig(word(paused, 0)) === 0n, 'Contract is not paused');
+  add(wBig(word(bribe, 0)) === 0n, 'Builder bribes disabled (max 0)');
+  add(wBig(word(slot6, 0)) === 0n, 'Excluded pool #6 is not registered');
+  add(bl.every(x => wBig(word(x, 0)) === 1n), 'All 5 own-pool blacklist entries set');
+  return { ok: checks.every(c => c.ok), checks };
+}
+async function quickVerifyV2() {
+  const a = S.v2 && lc(S.v2.addr);
+  if (!a) throw new Error('No V2 address yet.');
+  const [code, own, tre] = await pinned(b => Promise.all([rpc('eth_getCode', [a, b]), ethCall(a, SEL.owner, b), ethCall(a, SEL.TREASURY, b)]));
+  if (lc(code) !== RUNTIME || wAddr(word(own, 0)) !== OWNER || wAddr(word(tre, 0)) !== OWNER)
+    throw new Error('The V2 address failed its bytecode or owner check. Nothing was sent.');
+}
+async function readPools(block) {
+  const a = lc(S.v2.addr), out = {};
+  const slots = await Promise.all(POOLS.map(p => ethCall(a, SEL.poolSlotById + encUint(p.id), block)));
+  POOLS.forEach((p, i) => {
+    const w = wBig(word(slots[i], 0));
+    const addr = '0x' + (w & ((1n << 160n) - 1n)).toString(16).padStart(40, '0');
+    const flags = Number((w >> 176n) & 0xffn);
+    out[p.id] = w === 0n ? 'missing' : (addr === p.addr && flags === 1 ? 'ok' : 'wrong');
+  });
+  return out;
+}
+async function readBalances(block) {
+  const holders = [V1, OWNER].concat(S.v2 && S.v2ok ? [lc(S.v2.addr)] : []);
+  const flat = await Promise.all(TOKENS.flatMap(t => holders.map(h => balanceOf(t.addr, h, block))));
+  const bal = {};
+  TOKENS.forEach((t, ti) => { bal[t.sym] = { v1: flat[ti * holders.length], owner: flat[ti * holders.length + 1], v2: holders.length > 2 ? flat[ti * holders.length + 2] : null }; });
+  return bal;
+}
+
+// ---------------------------------------------------------------- rendering
+function statusText() {
+  const L = ['BASE V2 MIGRATION STATUS ' + new Date().toISOString().slice(0, 19) + 'Z'];
+  L.push('V2 executor: ' + (S.v2 ? checksum(S.v2.addr) : 'not deployed yet'));
+  if (S.v2 && S.v2.tx) L.push('Deploy tx: ' + S.v2.tx + (S.v2.block ? ' (block ' + S.v2.block + ')' : ''));
+  if (S.v2) L.push('V2 checks: ' + (S.v2ok ? 'all ' + S.v2checks.length + ' passed, code hash ' + PIN.runtimeKeccak : 'NOT PASSED'));
+  if (S.v2 && S.v2ok) {
+    const ok = POOLS.filter(p => S.pools[p.id] === 'ok').map(p => '#' + p.id);
+    L.push('Pools registered: ' + (ok.length ? ok.join(', ') : 'none'));
+    L.push('Morpho Blue flash lender: ' + (S.morphoApproved ? 'approved (' + checksum(MORPHO_BLUE) + ')' : 'not approved'));
+  }
+  if (S.bal) {
+    const line = k => TOKENS.map(t => S.bal[t.sym][k] === null ? null : formatUnits(S.bal[t.sym][k], t.dec) + ' ' + t.sym).filter(Boolean).join(', ');
+    L.push('Old executor holds: ' + line('v1'));
+    L.push('Owner wallet holds: ' + line('owner'));
+    if (S.v2 && S.v2ok) L.push('V2 executor holds: ' + line('v2'));
+  }
+  const tx = Object.keys(S.sent).map(k => k + ' ' + S.sent[k]);
+  if (tx.length) L.push('Transactions: ' + tx.join('; '));
+  L.push('Bot-stopped box ticked: ' + ($('ack-stopped').checked ? 'yes' : 'no'));
+  return L.join('\n');
+}
+function poolRow(p) {
+  const st = S.pools[p.id];
+  const cb = el('input', { type: 'checkbox', id: 'pool-' + p.id });
+  cb.checked = p.core; cb.addEventListener('change', render);
+  const lab = el('label', { for: 'pool-' + p.id }, [el('span', { text: '#' + p.id + '  ' + p.name }), el('span', { class: 'mono muted', text: checksum(p.addr) })]);
+  return el('li', { 'data-pool': String(p.id) }, [cb, lab, el('span', { class: 'chip', id: 'chip-pool-' + p.id, text: st ? st : 'Not registered' })]);
+}
+function buildStatic() {
+  POOLS.forEach(p => (p.core ? $('pools-core') : $('pools-usd')).appendChild(poolRow(p)));
+  for (const t of TOKENS) {
+    const mk = (prefix, verb) => {
+      const input = el('input', { type: 'text', id: prefix + 'amt-' + t.sym, inputmode: 'decimal', autocomplete: 'off', 'aria-label': t.sym + ' amount' });
+      const btn = el('button', { class: 'btn primary', id: prefix + 'send-' + t.sym, type: 'button', text: verb });
+      btn.disabled = true;
+      return el('div', { class: 'fund' }, [el('span', { class: 'sym', text: t.sym }), input, btn, el('span', { class: 'sub', id: prefix + 'sub-' + t.sym })]);
+    };
+    $('fund-rows').appendChild(mk('', 'Send to V2'));
+    $('back-rows').appendChild(mk('back-', 'Send back to V1'));
+    $('send-' + t.sym).addEventListener('click', () => act('fund', () => doTransfer(t, 'v2')));
+    $('back-send-' + t.sym).addEventListener('click', () => act('undo', () => doTransfer(t, 'v1')));
+    $('amt-' + t.sym).addEventListener('input', () => { $('amt-' + t.sym).dataset.touched = '1'; });
+    $('back-amt-' + t.sym).addEventListener('input', () => { $('back-amt-' + t.sym).dataset.touched = '1'; });
+  }
+}
+function render() {
+  const connected = !!(S.provider && S.account);
+  const onBase = connected && S.chainId === CHAIN_HEX;
+  const isOwner = connected && lc(S.account) === OWNER;
+  const free = !S.busy && !S.fatal;
+
+  $('btn-refresh').hidden = !connected;
+  $('btn-connect').hidden = connected;
+  $('btn-switch').hidden = !connected || onBase;
+  $('netDot').className = 'dot' + (connected ? (onBase ? ' ok' : ' bad') : '');
+  $('acctDot').className = 'dot' + (connected ? (isOwner ? ' ok' : ' warn') : '');
+  $('w-net-pill').textContent = !connected ? 'Not connected' : (onBase ? 'Base Mainnet (8453)' : 'Chain ' + parseInt(S.chainId, 16));
+  $('w-acct-pill').textContent = connected ? shortAddr(checksum(S.account)) : 'No wallet';
+  $('w-eth-inline').textContent = connected && S.eth !== null ? formatUnits(S.eth, 18, 5) + ' ETH' : '';
+  if (connected) {
+    chip('chip-wallet', !onBase ? 'bad' : (isOwner ? 'done' : 'busy'), !onBase ? 'Wrong network' : (isOwner ? 'Owner connected (' + S.walletName + ')' : 'Not owner account'));
+  } else {
+    chip('chip-wallet', '', 'Not connected');
+  }
+  $('btn-connect').disabled = !free; $('btn-switch').disabled = !free; $('btn-refresh').disabled = !free;
+
+  // step 1
+  const haveV2 = !!(S.v2 && S.v2ok);
+  $('btn-deploy').disabled = !(free && onBase && !haveV2) || (S.simFailed && !$('skip-sim').checked);
+  $('btn-deploy').hidden = haveV2;
+  $('skip-sim-wrap').hidden = !S.simFailed || haveV2;
+  $('btn-use-v2').disabled = !(free && onBase);
+  $('resume').hidden = haveV2;
+  $('deploy-result').hidden = !S.v2;
+  if (S.v2) {
+    const cAddr = checksum(S.v2.addr);
+    $('v2-addr').textContent = cAddr;
+    $('v2-tx').textContent = ''; if (S.v2.tx) $('v2-tx').appendChild(txLink(S.v2.tx)); else $('v2-tx').textContent = 'entered manually';
+    $('btn-open-lanes').hidden = !haveV2;
+    $('btn-open-lanes').href = './lanes.html?chain=base&v2=' + encodeURIComponent(cAddr);
+  }
+  $('v2-checks').hidden = !S.v2checks.length; $('v2-checks').textContent = '';
+  for (const c of S.v2checks) $('v2-checks').appendChild(el('li', { class: c.ok ? 'ok' : 'no', text: c.label }));
+  if (!S.busy) chip('chip-deploy', haveV2 ? 'done' : (S.v2 ? 'bad' : (onBase ? 'ready' : '')), haveV2 ? 'Verified on-chain' : (S.v2 ? 'Checks failed' : (onBase ? 'Ready' : 'To do')));
+
+  // step 2
+  let selected = 0, coreOk = 0, anyOk = 0;
+  for (const p of POOLS) {
+    const st = S.pools[p.id], c = $('chip-pool-' + p.id), cb = $('pool-' + p.id);
+    c.className = 'chip' + (st === 'ok' ? ' done' : st === 'wrong' ? ' bad' : '');
+    c.textContent = st === 'ok' ? 'Registered' : st === 'wrong' ? 'Wrong pool' : 'Not registered';
+    if (st === 'ok') { cb.checked = true; cb.disabled = true; anyOk++; if (p.core) coreOk++; }
+    else { cb.disabled = !free; if (cb.checked) selected++; }
+  }
+  const regBtn = $('btn-register');
+  regBtn.disabled = !(free && onBase && isOwner && haveV2 && selected > 0);
+  regBtn.textContent = selected ? 'Register ' + selected + ' pool' + (selected > 1 ? 's' : '') + ' (' + selected + ' signature' + (selected > 1 ? 's' : '') + ')' : 'All selected pools registered';
+  const pool2 = S.pools[2] === 'ok';
+  const coreTotal = POOLS.filter(p => p.core).length;
+  if (!S.busy) chip('chip-pools', coreOk === coreTotal ? 'done' : (haveV2 && isOwner ? 'ready' : ''), coreOk === coreTotal ? (anyOk === POOLS.length ? 'All ' + anyOk + ' registered' : (anyOk > coreTotal ? anyOk + ' registered' : 'Core 4 done')) : (anyOk ? anyOk + ' registered' : (haveV2 ? 'Ready' : 'To do')));
+  $('btn-morpho').disabled = !(free && onBase && isOwner && haveV2 && !S.morphoApproved);
+  $('btn-morpho').textContent = S.morphoApproved ? 'Morpho Blue approved ✓' : 'Approve Morpho Blue flash lender (1 signature)';
+  if (!S.busy) chip('chip-morpho', S.morphoApproved ? 'done' : (haveV2 && isOwner ? 'ready' : ''), S.morphoApproved ? 'Approved' : (haveV2 ? 'Ready' : 'To do'));
+
+  // step 3 + 6
+  const st = statusText(); $('status-1').textContent = st; $('status-2').textContent = st;
+  const stopped = $('ack-stopped').checked;
+  if (!S.busy) chip('chip-handover', stopped ? 'done' : (haveV2 && pool2 ? 'ready' : ''), stopped ? 'Bot stopped' : (haveV2 && pool2 ? 'Copy & paste to chat' : 'To do'));
+  $('ack-stopped').disabled = !(haveV2 && pool2);
+
+  // step 4
+  const body = $('bal-body'); body.textContent = '';
+  let v1Has = false, v2Has = false, ownerHas = false;
+  for (const t of TOKENS) {
+    const b = S.bal ? S.bal[t.sym] : null;
+    if (b) { if (b.v1 > 0n) v1Has = true; if (b.v2 !== null && b.v2 > 0n) v2Has = true; if (b.owner > 0n) ownerHas = true; }
+    const cell = v => el('td', { text: v === null || v === undefined ? '–' : formatUnits(v, t.dec, t.show) });
+    body.appendChild(el('tr', {}, [el('td', { text: t.sym }), cell(b && b.v1), cell(b && b.owner), cell(b && b.v2)]));
+  }
+  $('btn-withdraw-v1').disabled = !(free && onBase && isOwner && haveV2 && pool2 && stopped && v1Has);
+  if (!S.busy) chip('chip-withdraw', S.bal && !v1Has ? 'done' : (haveV2 && pool2 && stopped && isOwner ? 'ready' : ''), S.bal && !v1Has ? 'V1 is empty' : (haveV2 && pool2 && stopped ? 'Ready' : 'To do'));
+
+  // step 5 and undo
+  for (const t of TOKENS) {
+    const b = S.bal ? S.bal[t.sym] : null;
+    const tracked = t.sym !== 'USDC' || S.usdcTracked;
+    const inp = $('amt-' + t.sym), btn = $('send-' + t.sym), sub = $('sub-' + t.sym);
+    if (b && !inp.dataset.touched) {
+      const snap = S.v1Snap && S.v1Snap[t.sym] !== undefined ? BigInt(S.v1Snap[t.sym]) : null;
+      const def = snap !== null && snap < b.owner ? snap : b.owner;
+      inp.value = formatUnits(def, t.dec);
+    }
+    inp.disabled = !free || !tracked;
+    btn.disabled = !(free && onBase && isOwner && haveV2 && pool2 && tracked && b && b.owner > 0n);
+    sub.textContent = !tracked ? 'USDC stays in your wallet until a USDC pool is registered in Step 2.'
+      : (b ? 'Owner holds ' + formatUnits(b.owner, t.dec) + ' ' + t.sym + (b.v2 !== null ? '; V2 holds ' + formatUnits(b.v2, t.dec) : '') : '');
+    const binp = $('back-amt-' + t.sym), bbtn = $('back-send-' + t.sym), bsub = $('back-sub-' + t.sym);
+    if (b && !binp.dataset.touched) binp.value = formatUnits(b.owner, t.dec);
+    const undo = $('ack-undo').checked;
+    binp.disabled = !free || !undo;
+    bbtn.disabled = !(free && onBase && isOwner && undo && b && b.owner > 0n);
+    bsub.textContent = b ? 'Owner holds ' + formatUnits(b.owner, t.dec) + ' ' + t.sym : '';
+  }
+  const funded = S.bal && haveV2 && S.bal.WETH.v2 > 0n && S.bal.cbBTC.v2 > 0n;
+  if (!S.busy) chip('chip-fund', funded ? 'done' : (haveV2 && pool2 && isOwner && ownerHas ? 'ready' : ''), funded ? 'V2 funded' : (haveV2 && pool2 && ownerHas ? 'Ready' : 'To do'));
+  if (!S.busy) chip('chip-done', funded && !v1Has ? 'ready' : '', funded && !v1Has ? 'Copy & paste to chat' : 'To do');
+  $('btn-withdraw-v2').disabled = !(free && onBase && isOwner && haveV2 && $('ack-undo').checked && v2Has);
+}
+
+// ---------------------------------------------------------------- refresh from chain
+async function recoverPendingDeploy() {
+  if (S.v2) return;
+  const pd = store.get().pendingDeploy;
+  if (typeof pd !== 'string' || !/^0x[0-9a-f]{64}$/.test(pd)) return;
+  const r = await rpc('eth_getTransactionReceipt', [pd]).catch(() => null);
+  if (!r || r.status !== '0x1' || !/^0x[0-9a-fA-F]{40}$/.test(r.contractAddress || '')) return;
+  S.v2 = { addr: lc(r.contractAddress), tx: pd, block: parseInt(r.blockNumber, 16) };
+  const bn = BigInt(r.blockNumber); if (bn > S.minBlock) S.minBlock = bn;
+  store.set({ v2: S.v2 }); noteTx('deploy', pd);
+  log('recovered prior deployment from this browser: ' + checksum(S.v2.addr));
+}
+async function load() {
+  if (!S.provider || !S.account) return;
+  try {
+    S.chainId = lc(await rpc('eth_chainId'));
+    S.eth = BigInt(await rpc('eth_getBalance', [S.account, 'latest']));
+    if (S.chainId === CHAIN_HEX) {
+      await recoverPendingDeploy();
+      await pinned(async b => {
+        let v = null, pools = S.pools, tracked = S.usdcTracked, morphoOk = S.morphoApproved;
+        if (S.v2) {
+          v = await verifyV2(S.v2.addr, b);
+          if (v.ok) {
+            S.v2ok = true;
+            pools = await readPools(b);
+            const [tokRes, mRes] = await Promise.all([
+              ethCall(lc(S.v2.addr), SEL.tokenIdxPlusOne + encAddr(TOKENS[2].addr), b),
+              ethCall(lc(S.v2.addr), SEL.approvedFlashLenders + encAddr(MORPHO_BLUE), b),
+            ]);
+            tracked = wBig(word(tokRes, 0)) !== 0n;
+            morphoOk = wBig(word(mRes, 0)) === 1n;
+          }
+        }
+        if (v) { S.v2ok = v.ok; S.v2checks = v.checks; }
+        const bal = await readBalances(b);
+        S.pools = pools; S.usdcTracked = tracked; S.morphoApproved = morphoOk; S.bal = bal;
+      });
+    }
+    msg('msg-read', '', '');
+  } catch (e) {
+    msg('msg-read', 'bad', 'Could not read chain state: ' + errText(e) + ' Click "Re-check".');
+    log('read failed: ' + errText(e));
+  }
+}
+async function refresh() { await load(); render(); }
+async function act(step, fn) {
+  if (S.busy || S.fatal) return;
+  S.busy = true;
+  chip('chip-' + (step === 'undo' ? 'wallet' : (step === 'morpho' ? 'morpho' : step)), 'busy', 'Working…');
+  msg('msg-' + step, 'busy', 'Working… confirm in Rabby.');
+  render();
+  try { const note = await fn(); msg('msg-' + step, 'good', note || 'Done.'); }
+  catch (e) { msg('msg-' + step, 'bad', errText(e)); log(step + ' stopped: ' + errText(e)); }
+  await load();
+  S.busy = false; render();
+}
+
+// ---------------------------------------------------------------- actions
+async function connect() {
+  if (!S.selectedProvider) {
+    try { window.dispatchEvent(new Event('eip6963:requestProvider')); } catch (e) {}
+    await sleep(60);
+  }
+  if (!S.selectedProvider && window.ethereum) {
+    const p = window.ethereum;
+    const name = p.isRabby ? 'Rabby Wallet' : (p.isBraveWallet ? 'Brave Wallet' : 'Browser Wallet');
+    registerProvider({ name, rdns: '', icon: '', provider: p, score: scoreProvider({ name }, p) });
+  }
+  if (!S.selectedProvider) { $('no-wallet').hidden = false; throw new Error('No wallet extension detected.'); }
+  S.provider = S.selectedProvider.provider; S.walletName = S.selectedProvider.name;
+  const acc = await rpc('eth_requestAccounts');
+  if (!acc || !acc.length) throw new Error('Wallet returned no account.');
+  S.account = lc(acc[0]);
+  log('connected ' + S.walletName + ' ' + checksum(S.account));
+  const cid = lc(await rpc('eth_chainId'));
+  if (cid !== CHAIN_HEX) {
+    try { await switchChain(CHAIN_HEX); } catch (_) { /* user can click Switch to Base */ }
+  }
+  return 'Connected ' + S.walletName + '.';
+}
+async function switchChain(hexId) {
+  try { await rpc('wallet_switchEthereumChain', [{ chainId: hexId }]); }
+  catch (e) {
+    if (e && e.code === 4902 && hexId === CHAIN_HEX) {
+      await rpc('wallet_addEthereumChain', [{ chainId: CHAIN_HEX, chainName: 'Base', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: ['https://mainnet.base.org'], blockExplorerUrls: ['https://basescan.org'] }]);
+    } else throw e;
+  }
+  return 'Switched to Base.';
+}
+async function doDeploy() {
+  await requireBase();
+  const from = S.account, tx = { from, data: DEPLOY_DATA };
+  if (!(S.simFailed && $('skip-sim').checked)) {
+    const sim = await simulate(tx);
+    if (!sim.ok) { if (!sim.revert) S.simFailed = true; throw new Error('Pre-flight simulation failed, nothing was sent: ' + sim.text); }
+    if (lc(sim.ret) !== RUNTIME) throw new Error('Pre-flight simulation did not produce the audited contract bytecode. Nothing was sent.');
+    log('deploy: simulation returns audited bytecode (' + PIN.runtimeBytes + ' bytes)');
+  }
+  let hash, rc, addr;
+  try { ({ hash, rc } = await sendAndWait(tx, 'deploy V2', { onHash: h => store.set({ pendingDeploy: h }) })); }
+  catch (e) {
+    if (!e || !e.replaced || e.n0 === null || e.n0 === undefined) throw e;
+    addr = createAddress(lc(from), e.n0);
+    let rv = null;
+    for (let i = 0; i < 6; i++) { rv = await pinned(b => verifyV2(addr, b)); if (!rv.empty) break; await sleep(2000); }
+    if (!rv.ok) throw new Error('Wallet replaced deployment and no V2 contract exists at expected address ' + checksum(addr) + '.');
+    S.v2 = { addr, tx: null, block: null }; S.v2ok = true; S.v2checks = rv.checks; store.set({ v2: S.v2 });
+    return 'Deployed at ' + checksum(addr) + ' (replaced tx). All ' + rv.checks.length + ' checks passed.';
+  }
+  addr = lc(rc.contractAddress || '');
+  if (!/^0x[0-9a-f]{40}$/.test(addr)) throw new Error('Receipt has no contract address (' + hash + ').');
+  const sentTx = await rpc('eth_getTransactionByHash', [hash]).catch(() => null);
+  if (sentTx && sentTx.nonce !== undefined && createAddress(lc(sentTx.from), BigInt(sentTx.nonce)) !== addr)
+    throw new Error('Reported contract address does not match deployer and nonce. Do not fund it.');
+  S.v2 = { addr, tx: hash, block: parseInt(rc.blockNumber, 16) };
+  store.set({ v2: S.v2 }); noteTx('deploy', hash);
+  const v = await pinned(b => verifyV2(addr, b)); S.v2ok = v.ok; S.v2checks = v.checks;
+  if (!v.ok) throw new Error('Deployed at ' + checksum(addr) + ' but on-chain verification failed. Do not fund it.');
+  return 'Deployed at ' + checksum(addr) + '. All ' + v.checks.length + ' checks passed.';
+}
+async function doUseAddress() {
+  await requireBase();
+  const a = $('in-v2').value.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) throw new Error('Enter a valid 0x address.');
+  const v = await pinned(b => verifyV2(a, b));
+  S.v2 = { addr: lc(a), tx: null, block: null }; S.v2ok = v.ok; S.v2checks = v.checks;
+  if (!v.ok) { S.v2 = null; throw new Error('Address failed bytecode/config checks and will not be used.'); }
+  store.set({ v2: S.v2 });
+  return 'Address verified. All ' + v.checks.length + ' checks passed.';
+}
+async function doRegister() {
+  await requireBase(); requireOwner(); await quickVerifyV2();
+  S.pools = await pinned(b => readPools(b));
+  const todo = POOLS.filter(p => S.pools[p.id] !== 'ok' && $('pool-' + p.id).checked);
+  if (!todo.length) throw new Error('No unregistered pools selected.');
+  if (S.pools[2] !== 'ok' && todo[0].id !== 2) throw new Error('Register pool #2 first: it sets the contract token ordering.');
+  let n = 0;
+  for (const p of todo) {
+    if (p.id === EXCLUDED_POOL_ID) throw new Error('Pool #6 must never be registered.');
+    const tx = { from: S.account, to: lc(S.v2.addr), data: registerData(p) };
+    const sim = await simulate(tx, true);
+    if (!sim.ok) throw new Error('Pool #' + p.id + ' simulation failed, nothing sent: ' + sim.text);
+    msg('msg-pools', 'busy', 'Pool #' + p.id + ': confirm in Rabby (' + (n + 1) + ' of ' + todo.length + ').');
+    const { hash } = await sendAndWait(tx, 'register pool #' + p.id);
+    noteTx('pool' + p.id, hash);
+    S.pools = await pinned(b => readPools(b));
+    if (S.pools[p.id] !== 'ok') throw new Error('Pool #' + p.id + ' confirmed but reads back wrong.');
+    n++; render();
+  }
+  return n + ' pool' + (n > 1 ? 's' : '') + ' registered and verified on-chain.';
+}
+async function doApproveMorpho() {
+  await requireBase(); requireOwner(); await quickVerifyV2();
+  const tx = { from: S.account, to: lc(S.v2.addr), data: approveMorphoData() };
+  const sim = await simulate(tx, true);
+  if (!sim.ok) throw new Error('Morpho Blue approval simulation failed: ' + sim.text);
+  const { hash } = await sendAndWait(tx, 'approve Morpho Blue flash lender');
+  noteTx('morpho_lender', hash);
+  const ok = await pinned(async b => wBig(word(await ethCall(lc(S.v2.addr), SEL.approvedFlashLenders + encAddr(MORPHO_BLUE), b), 0)) === 1n);
+  if (!ok) throw new Error('Morpho Blue approval confirmed but reads back false.');
+  S.morphoApproved = true;
+  return 'Morpho Blue (' + checksum(MORPHO_BLUE) + ') approved and verified on-chain.';
+}
+async function doWithdraw(which) {
+  await requireBase(); requireOwner();
+  const target = which === 'v2' ? lc(S.v2.addr) : V1;
+  if (which === 'v2') await quickVerifyV2();
+  else if (!$('ack-stopped').checked) throw new Error('Tick the Step 3 box once the V1 Base bot is confirmed stopped.');
+  const before = await pinned(b => readBalances(b));
+  const key = which === 'v2' ? 'v2' : 'v1';
+  const tx = { from: S.account, to: target, data: SEL.withdrawAll };
+  const sim = await simulate(tx, true);
+  if (!sim.ok) throw new Error('Withdraw simulation failed, nothing sent: ' + sim.text);
+  if (which === 'v1') { const snap = {}; TOKENS.forEach(t => { snap[t.sym] = before[t.sym].v1.toString(); }); S.v1Snap = snap; store.set({ v1Snap: snap }); }
+  const { hash } = await sendAndWait(tx, which === 'v2' ? 'withdraw from V2' : 'withdraw from V1');
+  noteTx('withdraw_' + key, hash);
+  const after = await pinned(b => readBalances(b));
+  for (const t of TOKENS) {
+    if (after[t.sym][key] !== 0n && (which === 'v1' || t.sym !== 'USDC' || S.usdcTracked)) throw new Error(t.sym + ' remains in contract after withdrawal.');
+    if (after[t.sym].owner - before[t.sym].owner !== before[t.sym][key] - after[t.sym][key]) throw new Error(t.sym + ' received delta mismatch.');
+  }
+  TOKENS.forEach(t => { delete $('amt-' + t.sym).dataset.touched; delete $('back-amt-' + t.sym).dataset.touched; });
+  return 'Withdrawn ' + TOKENS.map(t => formatUnits(before[t.sym][key] - after[t.sym][key], t.dec) + ' ' + t.sym).join(', ') + ' to owner wallet.';
+}
+async function doTransfer(t, dest) {
+  await requireBase(); requireOwner();
+  let to;
+  if (dest === 'v2') {
+    await quickVerifyV2(); to = lc(S.v2.addr);
+    if (S.pools[2] !== 'ok') throw new Error('Register pool #2 first.');
+    if (t.sym === 'USDC' && !S.usdcTracked) throw new Error('Register a USDC pool in Step 2 before funding USDC.');
+  } else { if (!$('ack-undo').checked) throw new Error('Tick the rollback box first.'); to = V1; }
+  const amount = parseUnits($((dest === 'v2' ? '' : 'back-') + 'amt-' + t.sym).value, t.dec);
+  if (amount <= 0n) throw new Error('Enter an amount above zero.');
+  const [have, toBefore] = await pinned(b => Promise.all([balanceOf(t.addr, OWNER, b), balanceOf(t.addr, to, b)]));
+  if (amount > have) throw new Error('Owner wallet holds only ' + formatUnits(have, t.dec) + ' ' + t.sym + '.');
+  const tx = { from: S.account, to: t.addr, data: transferData(to, amount) };
+  const sim = await simulate(tx, true);
+  if (!sim.ok) throw new Error('Transfer simulation failed, nothing sent: ' + sim.text);
+  const label = 'send ' + formatUnits(amount, t.dec) + ' ' + t.sym + ' to ' + (dest === 'v2' ? 'V2' : 'V1');
+  const { hash } = await sendAndWait(tx, label);
+  noteTx((dest === 'v2' ? 'fund_' : 'back_') + t.sym, hash);
+  const toAfter = await pinned(b => balanceOf(t.addr, to, b));
+  if (toAfter - toBefore !== amount) throw new Error(t.sym + ' destination balance delta mismatch.');
+  delete $('amt-' + t.sym).dataset.touched; delete $('back-amt-' + t.sym).dataset.touched;
+  return formatUnits(amount, t.dec) + ' ' + t.sym + ' confirmed at ' + checksum(to) + '.';
+}
+function copyText(text, noteId) {
+  const done = () => { toast('Copied to clipboard'); if (noteId) { $(noteId).textContent = 'Copied.'; setTimeout(() => { $(noteId).textContent = ''; }, 2500); } };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done); else done(); } catch (e) {}
+}
+
+// ---------------------------------------------------------------- boot
+function boot() {
+  buildStatic();
+  const okCreation = (CREATION.length - 2) / 2 === PIN.creationBytes && keccak256(toBytes(CREATION)) === PIN.creationKeccak;
+  const okRuntime = (RUNTIME.length - 2) / 2 === PIN.runtimeBytes && keccak256(toBytes(RUNTIME)) === PIN.runtimeKeccak;
+  $('pin-runtime').textContent = keccak256(toBytes(RUNTIME));
+  $('pin-ok').textContent = okCreation && okRuntime ? '✓ matches audited build' : '✗ HASH MISMATCH';
+  $('pin-ok').className = okCreation && okRuntime ? 'status good' : 'status bad';
+  $('pin-size').textContent = PIN.runtimeBytes.toLocaleString('en-US') + ' B runtime (' + ((DEPLOY_DATA.length - 2) / 2).toLocaleString('en-US') + ' B deploy payload)';
+  if (!(okCreation && okRuntime)) {
+    S.fatal = true; $('fatal').hidden = false;
+    $('fatal').textContent = 'Bytecode integrity self-check failed. Do not use this page.';
+  }
+  const saved = store.get();
+  if (saved.v2 && /^0x[0-9a-f]{40}$/.test(saved.v2.addr || '')) S.v2 = saved.v2;
+  if (saved.v1Snap) S.v1Snap = saved.v1Snap;
+  if (saved.sent && typeof saved.sent === 'object') S.sent = saved.sent;
+  if (saved.stopped) $('ack-stopped').checked = true;
+
+  discoverProviders();
+
+  $('btn-connect').addEventListener('click', () => act('wallet', connect));
+  $('btn-switch').addEventListener('click', () => act('wallet', () => switchChain(CHAIN_HEX)));
+  $('btn-refresh').addEventListener('click', () => act('wallet', async () => 'Chain state refreshed.'));
+  $('btn-deploy').addEventListener('click', () => act('deploy', doDeploy));
+  $('skip-sim').addEventListener('change', render);
+  $('btn-use-v2').addEventListener('click', () => act('deploy', doUseAddress));
+  $('btn-copy-v2').addEventListener('click', () => S.v2 && copyText(checksum(S.v2.addr)));
+  $('btn-sel-core').addEventListener('click', () => {
+    POOLS.forEach(p => { const cb = $('pool-' + p.id); if (!cb.disabled) cb.checked = p.core; });
+    render();
+  });
+  $('btn-sel-all').addEventListener('click', () => {
+    $('more-pools').open = true;
+    POOLS.forEach(p => { const cb = $('pool-' + p.id); if (!cb.disabled) cb.checked = true; });
+    render();
+  });
+  $('btn-register').addEventListener('click', () => act('pools', doRegister));
+  $('btn-morpho').addEventListener('click', () => act('morpho', doApproveMorpho));
+  $('btn-copy-1').addEventListener('click', () => copyText($('status-1').textContent, 'copied-1'));
+  $('btn-copy-2').addEventListener('click', () => copyText($('status-2').textContent, 'copied-2'));
+  $('ack-stopped').addEventListener('change', () => { store.set({ stopped: $('ack-stopped').checked }); render(); });
+  $('btn-withdraw-v1').addEventListener('click', () => act('withdraw', () => doWithdraw('v1')));
+  $('ack-undo').addEventListener('change', render);
+  $('btn-withdraw-v2').addEventListener('click', () => act('undo', () => doWithdraw('v2')));
+  render();
+}
+window.__migration = { keccak256, toBytes, checksum, createAddress, constructorArgs, registerData, approveMorphoData, transferData, parseUnits, formatUnits, POOLS, BLACKLIST, OWNER, HOT, V1, MORPHO_BLUE, TOKENS, SEL, PIN, CREATION, DEPLOY_DATA, RUNTIME, EXCLUDED_POOL_ID, state: S };
+boot();
+})();
+</script>
+</body>
+</html>

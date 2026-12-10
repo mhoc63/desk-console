@@ -67,6 +67,26 @@
 
   .shell { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
 
+  /* Shared Desk Nav */
+  .desk-nav {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px; border-radius: 12px; margin-bottom: 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    width: fit-content;
+  }
+  .desk-nav a {
+    text-decoration: none; color: var(--text-2);
+    font: 600 12.5px/1 var(--sans);
+    padding: 8px 13px; border-radius: 8px;
+    transition: all 0.15s ease;
+  }
+  .desk-nav a:hover { color: var(--text); background: var(--surface-2); }
+  .desk-nav a.active {
+    color: #fff;
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    box-shadow: 0 3px 12px var(--accent-glow);
+  }
+
   /* Top Header */
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
@@ -350,6 +370,11 @@
 </head>
 <body>
 <div class="shell">
+
+  <nav class="desk-nav" aria-label="Desk Console">
+    <a href="./lanes.html" class="active">⚡ Multi-Signer Lanes</a>
+    <a href="./base-v2.html">🔵 Base V2 Deploy &amp; Migration</a>
+  </nav>
 
   <!-- TOP BAR -->
   <header class="topbar">
@@ -762,7 +787,7 @@ function activeEth() {
 }
 async function rpc(method, params = []) {
   const p = activeEth();
-  if (!p) throw new Error("No wallet detected. Open over http://127.0.0.1 in Brave with Rabby enabled.");
+  if (!p) throw new Error("No wallet detected. Open this page in Brave with the Rabby extension unlocked.");
   return p.request({ method, params });
 }
 
@@ -840,7 +865,7 @@ function discoverProviders() {
 function renderProviders() {
   const el = $("providerList");
   if (!S.providers.length) {
-    el.innerHTML = `<span class="badge bad">No wallet injected — open over http://127.0.0.1 (not file://) with Rabby enabled</span>`;
+    el.innerHTML = `<span class="badge bad">No wallet injected — open over https://mhoc63.github.io/desk-console/ (not file://) with Rabby enabled</span>`;
     $("connectBtn").textContent = "Connect Wallet";
     return;
   }
@@ -881,7 +906,13 @@ function renderChainCards() {
       if (S.busy) return;
       S.chainKey = key;
       S.rows = []; S.owner = null; S.version = null; S.walletBal = null;
-      syncInputsFromChain();
+      const qp = new URLSearchParams(window.location.search);
+  const qChain = (qp.get("chain") || "").toLowerCase();
+  if (qChain && CHAINS[qChain]) S.chainKey = qChain;
+  const qV2 = (qp.get("v2") || "").trim();
+  if (isAddr(qV2)) { S.chainKey = "base"; S.baseUseV1 = false; S.executorByChain.base = toChecksum(qV2); }
+
+  syncInputsFromChain();
       renderAll();
       if (S.account) guarded(() => refreshChainState(false));
     };
@@ -1211,7 +1242,7 @@ async function guarded(fn) {
 
 async function doConnect() {
   if (!S.providers.length && !window.ethereum) {
-    throw new Error("No wallet detected. Open this page via http://127.0.0.1 (not file://) in Brave with Rabby enabled.");
+    throw new Error("No wallet detected. Open this page via https://mhoc63.github.io/desk-console/ (not file://) in Brave with Rabby enabled.");
   }
   const accts = await rpc("eth_requestAccounts");
   S.account = (accts && accts[0]) ? accts[0].toLowerCase() : null;
