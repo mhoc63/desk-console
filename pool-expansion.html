@@ -3,34 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OwnerMulticall · Bulk Pool Approval Console (BSC · Base · Arbitrum)</title>
+<title>OwnerMulticall · All-Tiers Bulk Pool Approval Console (BSC · Base · Arbitrum)</title>
 <style>
-  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --bd:#30363d; --fg:#e6edf3; --muted:#8b949e; --ok:#3fb950; --warn:#d29922; --err:#f85149; --accent:#58a6ff; }
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --bd:#30363d; --fg:#e6edf3; --muted:#8b949e; --ok:#3fb950; --warn:#d29922; --err:#f85149; --accent:#58a6ff; --b20:#bc8cff; --tierb:#39c5cf; }
   * { box-sizing: border-box; }
-  body { margin:0; padding:20px; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; max-width:1120px; margin-inline:auto; }
+  body { margin:0; padding:20px; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; max-width:1280px; margin-inline:auto; }
   h1 { margin:0 0 6px; font-size:20px; }
   h2 { margin:0 0 10px; font-size:15px; }
   .sub { color:var(--muted); margin:0 0 16px; font-size:13px; }
   .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; word-break:break-all; }
   .card { background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
   .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:10px; }
+  .btn-group { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .grp-lbl { color:var(--muted); font-size:12px; font-weight:600; margin-right:2px; }
   .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
-  button { background:#21262d; color:var(--fg); border:1px solid var(--bd); border-radius:6px; padding:8px 13px; cursor:pointer; font-weight:600; font-size:13px; }
+  button { background:#21262d; color:var(--fg); border:1px solid var(--bd); border-radius:6px; padding:7px 12px; cursor:pointer; font-weight:600; font-size:12.5px; }
   button:hover:not(:disabled) { border-color:var(--accent); }
   button.primary { background:#1f6feb; border-color:#388bfd; color:#fff; }
   button.primary:hover:not(:disabled) { background:#388bfd; }
-  button.tab.active { background:#1f6feb; border-color:#388bfd; color:#fff; }
+  button.tab.active, button.flt.active { background:#1f6feb; border-color:#388bfd; color:#fff; }
   button:disabled { opacity:0.45; cursor:not-allowed; }
-  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid var(--bd); }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid var(--bd); white-space:nowrap; }
   .pill.ok { color:var(--ok); border-color:var(--ok); }
   .pill.warn { color:var(--warn); border-color:var(--warn); }
   .pill.err { color:var(--err); border-color:var(--err); }
   .pill.muted { color:var(--muted); }
-  .kv { display:grid; grid-template-columns:190px 1fr; gap:4px 12px; font-size:13px; }
+  .pill.tier-a { color:var(--accent); border-color:var(--accent); background:rgba(88,166,255,0.10); }
+  .pill.tier-b { color:var(--tierb); border-color:var(--tierb); background:rgba(57,197,207,0.10); }
+  .pill.tier-b20 { color:var(--b20); border-color:var(--b20); background:rgba(188,140,255,0.12); }
+  .pill.tier-c { color:var(--warn); border-color:var(--warn); background:rgba(210,153,34,0.12); }
+  .kv { display:grid; grid-template-columns:205px 1fr; gap:4px 12px; font-size:13px; }
   .kv .k { color:var(--muted); }
-  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:8px; }
-  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--bd); vertical-align:middle; }
-  th { color:var(--muted); font-weight:600; }
+  .meter { margin-top:10px; padding:8px 12px; background:#0d1117; border:1px solid var(--bd); border-radius:6px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; font-size:12.5px; }
+  .meter.over { border-color:var(--err); background:rgba(248,81,73,0.08); }
+  .meter-toks { color:var(--muted); font-size:11.5px; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:10px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--bd); vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; white-space:nowrap; }
+  td.num { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; margin-top:10px; }
   .step { border:1px solid var(--bd); border-radius:6px; padding:12px; background:#0d1117; display:flex; flex-direction:column; gap:8px; }
   .step-title { font-weight:700; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
@@ -38,6 +49,8 @@
   .log { background:#010409; border:1px solid var(--bd); border-radius:6px; padding:10px; max-height:220px; overflow:auto; white-space:pre-wrap; font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
   .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
   .banner { border-left:3px solid var(--accent); padding:8px 12px; background:#0d1117; font-size:12.5px; margin-bottom:10px; color:#c9d1d9; }
+  .banner.warn-box { border-left-color:var(--warn); margin-top:10px; margin-bottom:0; color:#f0c674; }
+  .hidden { display:none; }
   a { color:var(--accent); text-decoration:none; }
   a:hover { text-decoration:underline; }
   details { margin-top:8px; }
@@ -45,8 +58,8 @@
 </style>
 </head>
 <body>
-<h1>OwnerMulticall · Single-Signature Bulk Pool Approval Console</h1>
-<p class="sub">Zero external dependencies · Immutable controller pinned to <span class="mono" id="hdr-treasury"></span> · Deterministic address across BSC, Base, and Arbitrum (no EIP-7702 delegation on treasury).</p>
+<h1>OwnerMulticall · Single-Signature Bulk Pool Approval Console (v2 All-Tiers)</h1>
+<p class="sub">Zero external dependencies · Tier A + verified Tier B + opt-in Tier C · Immutable controller pinned to <span class="mono" id="hdr-treasury"></span> · Deterministic address across BSC, Base, and Arbitrum (no EIP-7702 delegation on treasury).</p>
 
 <div class="card">
   <div class="row">
@@ -74,7 +87,7 @@
 
 <div class="card">
   <h2>One-Time Setup + Single-Signature Pool Batch</h2>
-  <p class="sub" style="margin-bottom:6px;">Steps 1 and 2 run once per chain (about $0.00001–$0.00003 gas; emergency <span class="mono">withdrawAll</span> stays directly callable by treasury EOA at all times). Step 3 runs <span class="mono">acceptOwnership()</span> (if pending) plus every checked, unapproved pool in <strong>one signature</strong>. Future expansions use Step 3 alone.</p>
+  <p class="sub" style="margin-bottom:6px;">Steps 1 and 2 run once per chain (low one-time gas; emergency <span class="mono">withdrawAll</span> stays directly callable by treasury EOA at all times). Step 3 runs <span class="mono">acceptOwnership()</span> (if pending) plus every checked, unapproved pool in <strong>one signature</strong>. Future expansions use Step 3 alone.</p>
   <div class="steps">
     <div class="step">
       <div class="step-title"><span>1. Deploy OwnerMulticall</span><span id="st1" class="pill muted">—</span></div>
@@ -105,24 +118,39 @@
 
 <div class="card">
   <div class="row">
-    <h2 style="margin:0;">Verified Tier-A Pools (<span id="sel-count">0</span> pending selected)</h2>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <button id="btn-sel-def">Recommended</button>
-      <button id="btn-sel-all">Select All</button>
-      <button id="btn-sel-none">Clear</button>
-    </div>
+    <h2 style="margin:0;">Verified Pools · All Tiers (<span id="sel-count">0</span> pending selected<span id="view-note"></span>)</h2>
+    <span id="tier-summary" class="mono" style="color:var(--muted);"></span>
   </div>
+  <div class="controls">
+    <div class="btn-group">
+      <span class="grp-lbl">Select:</span>
+      <button id="btn-sel-def">Default (Rec.)</button>
+      <button id="btn-sel-a">Tier A</button>
+      <button id="btn-sel-ab">Tier A + B</button>
+      <button id="btn-sel-all">All (A+B+C)</button>
+      <button id="btn-sel-none">None</button>
+    </div>
+    <div class="btn-group" id="view-filters"></div>
+  </div>
+  <div class="meter" id="token-meter">
+    <div><strong>Tracked tokens:</strong> <span id="token-formula" class="mono"></span></div>
+    <span id="token-pill" class="pill ok"></span>
+    <div id="token-list" class="mono meter-toks" style="flex-basis:100%;"></div>
+  </div>
+  <div class="banner warn-box hidden" id="tierc-warn"></div>
   <div style="overflow-x:auto;">
     <table>
       <thead>
         <tr>
           <th></th>
           <th>ID / Slot</th>
+          <th>Tier</th>
           <th>Venue</th>
           <th>Pair</th>
+          <th>New Tokens</th>
           <th>Fee (bp)</th>
           <th>Depth</th>
-          <th>24h Vol</th>
+          <th>Vol</th>
           <th>Status</th>
           <th>Address</th>
           <th>Note</th>
@@ -143,7 +171,7 @@
 
 <script>
 "use strict";
-const CFG = {"treasury":"0xf64C86a778B4A398a0e08565e2A77C91c88cE895","create2Deployer":"0x4e59b44847b379578588920cA78FbF26c0B4956C","multicall":{"commit":"369dcd61b58fb20a3313b781daa1ec92c45c9813","address":"0x05827cf12EB3F5826488C47889FeC8Fb2F4cd89D","initcodeKeccak256":"0xb6a2814bf8d58ee56e79757673ea2a88cd767f295d77125c7eee5ee217308036","runtimeKeccak256":"0x4db1d49adee68828a0502da599152ff2dccfaf776af2ed4d1977112f76b8d386","create2Calldata":"0x000000000000000000000000000000000000000000000000000000000000000060a03461008e57601f61074938819003918201601f19168301916001600160401b038311848410176100925780849260209460405283398101031261008e57516001600160a01b03811680820361008e571561007c576080526040516106a290816100a7823960805181818160730152818160d001526102540152f35b604051632f62e27560e01b8152600490fd5b5f80fd5b634e487b7160e01b5f52604160045260245ffdfe6080604081815260049182361015610033575b50361561002657516344c990c360e01b8152fd5b516344c990c360e01b8152fd5b5f3560e01c9081635c3e9760146101fd5750806364494551146100a65763ee0fc12114610060575f610012565b346100a2575f3660031901126100a257517f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03168152602090f35b5f80fd5b50346100a25760203660031901126100a25781356001600160a01b0381811692918390036100a2577f00000000000000000000000000000000000000000000000000000000000000001633036101ef577f512cfb24d02d4e7970edab7af3d5fdf39d2fb60964fe5b8d7aa96b74d75c6acf805c6101df576001815d82156101cf573083146101b957479283156101a9576020945f80808088865af1610149610646565b9015610183575050905f917f6c342d9ac4bf6bed79338c7994cba033b8bdaf332b32e1793c0fd8e29aa740e8868551878152a25d51908152f35b8451636ceb3ddd60e01b815291820187905281906101a5906024830190610539565b0390fd5b8251631eda298560e01b81528590fd5b8151630d7bff4d60e11b81525f81860152602490fd5b815163d27b444360e01b81528490fd5b815163b5dfd9e560e01b81528490fd5b516282b42960e81b81529050fd5b60208484366003190183136100a257813567ffffffffffffffff8082116100a257366023830112156100a257818401359081116100a257602495868301928736918460051b0101116100a2576001600160a01b03907f00000000000000000000000000000000000000000000000000000000000000008216330361052c57507f512cfb24d02d4e7970edab7af3d5fdf39d2fb60964fe5b8d7aa96b74d75c6acf92835c61051c576001976001855d831561050c575f925f905b85821061048b57505034830361046f576102da6102d5859a989a6105fb565b6105c1565b98848a526102e7856105fb565b601f19015f5b8181106104605750505f5b85811061038f5750505050835f93927fc409c9a7918eb001ef067382e0bac7f1eeeb6f5ff95aa585be7e4255fca6488292825191825288820152a15d80519280840190808552855180925280838601938360051b8701019601925f905b8382106103625786880387f35b9091929394838061037e839a603f198b82030186528951610539565b999701959493919091019101610355565b61039d8187869d9b9d610577565b8881016103aa8183610613565b905015158061044f575b61043b57818a5f93928e6103d26103cb87966105ad565b9285610613565b8094519485928337810186815203930135905af16103ee610646565b901561041657908b91610401828c610681565b5261040c818b610681565b50019997996102f8565b886101a592948151958695635c0dee5d60e01b87528601528401526044830190610539565b50508751634aa4512760e01b815291820152fd5b50610459826105ad565b3b156103b4565b60608c82018c01528a016102ed565b8660449184885192634a09443160e01b84528301523490820152fd5b9093610498858786610577565b826104a2826105ad565b16156104f65730836104b3836105ad565b16146104e0578a013581018091116104ce57938a01906102b6565b8260118a634e487b7160e01b5f52525ffd5b8851630d7bff4d60e11b8152808b018790528490fd5b885163360de8d360e21b8152808b018790528490fd5b855163c2e5347d60e01b81528790fd5b845163b5dfd9e560e01b81528690fd5b6282b42960e81b81528590fd5b91908251928382525f5b848110610563575050825f602080949584010152601f8019910116010190565b602081830181015184830182015201610543565b91908110156105995760051b81013590605e19813603018212156100a2570190565b634e487b7160e01b5f52603260045260245ffd5b356001600160a01b03811681036100a25790565b6040519190601f01601f1916820167ffffffffffffffff8111838210176105e757604052565b634e487b7160e01b5f52604160045260245ffd5b67ffffffffffffffff81116105e75760051b60200190565b903590601e19813603018212156100a2570180359067ffffffffffffffff82116100a2576020019181360383136100a257565b3d1561067c573d9067ffffffffffffffff82116105e757610670601f8301601f19166020016105c1565b9182523d5f602084013e565b606090565b80518210156105995760209160051b01019056fea164736f6c6343000818000a000000000000000000000000f64c86a778b4a398a0e08565e2a77c91c88ce895"},"chains":[{"key":"bsc","name":"BSC","chainId":56,"chainIdHex":"0x38","nativeSym":"BNB","explorerTx":"https://bscscan.com/tx/","explorerAddr":"https://bscscan.com/address/","rpcHints":["https://bsc-dataseed.bnbchain.org","https://bsc-rpc.publicnode.com"],"executor":"0x79cff7a8923e897ca52d44cbb76e2e67e78f9297","execKind":"v1","tokenCapNote":"5 / 32 tracked tokens (0 new tokens added)","banner":"All 7 default-checked pools are \u003c= 5 bp. Volume figures are 6h exact x4 annualized.","pools":[{"id":"10","venue":"pcs_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"5.00","depth":"$2,944/bp","vol":"$7.09M/d","address":"0xd0e226f674bbf064f54ab47f42473ff80db98cba","defaultOn":true,"note":"Tier A"},{"id":"11","venue":"uni_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"5.00","depth":"$2,900/bp","vol":"$7.03M/d","address":"0x0f338ec12d3f7c3d77a4b9fcc1f95f3fb6ad0ea6","defaultOn":true,"note":"Tier A"},{"id":"12","venue":"pcs_v3","pair":"USDT/BTCB (BTC/USDT)","feeBp":"1.00","depth":"$74/bp","vol":"$5.99M/d","address":"0x247f51881d1e3ae0f759afb801413a6c948ef442","defaultOn":true,"note":"Tier A"},{"id":"13","venue":"pcs_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"1.00","depth":"$181/bp","vol":"$4.80M/d","address":"0x62fcb3c1794fb95bd8b1a97f6ad5d8a7e4943a1e","defaultOn":true,"note":"Tier A"},{"id":"14","venue":"pcs_v3","pair":"WETH/BTCB (BTC/ETH)","feeBp":"5.00","depth":"$932/bp","vol":"$2.92M/d","address":"0x4bba1018b967e59220b22ca03f68821a3276c9a6","defaultOn":true,"note":"Tier A \u00b7 BTCB/WETH"},{"id":"15","venue":"uni_v3","pair":"USDT/BTCB (BTC/USDT)","feeBp":"5.00","depth":"$138/bp","vol":"$1.88M/d","address":"0x813c0decbb1097fff46d0ed6a39fb5f6a83043f4","defaultOn":true,"note":"Tier A"},{"id":"16","venue":"pcs_v3","pair":"WETH/USDT (ETH/USDT)","feeBp":"5.00","depth":"$52/bp","vol":"$0.73M/d","address":"0xbe141893e4c6ad9272e8c04bab7e6a10604501a5","defaultOn":true,"note":"Tier A"},{"id":"17","venue":"pcs_v3","pair":"USDT/USDC","feeBp":"1.00","depth":"$240k/bp","vol":"$6.27M/d","address":"0x92b7807bf19b7dddf89b706143896d05228f3121","defaultOn":false,"note":"Opt-in \u00b7 stable"},{"id":"18","venue":"pcs_v3","pair":"USDT/USDC","feeBp":"5.00","depth":"$206k/bp","vol":"$1.55M/d","address":"0x4f31fa980a675570939b737ebdde0471a4be40eb","defaultOn":false,"note":"Opt-in \u00b7 stable"},{"id":"19","venue":"uni_v3","pair":"BTCB/WBNB (BNB/BTC)","feeBp":"5.00","depth":"$707/bp","vol":"$1.35M/d","address":"0x28df0835942396b7a1b7ae1cd068728e6ddbbafd","defaultOn":false,"note":"Opt-in \u00b7 unchecked by default"}]},{"key":"base","name":"Base","chainId":8453,"chainIdHex":"0x2105","nativeSym":"ETH","explorerTx":"https://basescan.org/tx/","explorerAddr":"https://basescan.org/address/","rpcHints":["https://mainnet.base.org","https://base-rpc.publicnode.com"],"executor":"0xB221f5501F7dB3B3210ff0E0526020292216D63f","execKind":"v2","tokenCapNote":"3 / 64 tracked tokens (0 new tokens added); compact slots 15-24 (slot 6 stays empty)","banner":"UniV3 WETH/USDC 0.30% ($53.53M/24h) is already registered at slot 10 (0 owner txs). Compact V2 registerCompactPool(slot, pool, false) assigns slots 15-24 below. Verifies hotExecutor != treasury before handover.","pools":[{"slot":15,"id":"15","venue":"aero_cl_v2","pair":"WETH/USDC","feeBp":"9.28","depth":"$374/bp","vol":"$5.61M/d","address":"0x2a430bebd2082d8e05d56d64dede8944279bbc24","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"slot":16,"id":"16","venue":"uni_v3","pair":"WETH/cbBTC","feeBp":"30.00","depth":"$3,938/bp","vol":"$1.25M/d","address":"0x8c7080564b5a792a33ef2fd473fba6364d5495e5","defaultOn":true,"note":"Tier A \u00b7 static 30bp"},{"slot":17,"id":"17","venue":"aero_cl_v1","pair":"USDC/cbBTC","feeBp":"6.00","depth":"$48/bp","vol":"$0.78M/d","address":"0x4e962bb3889bf030368f56810a9c96b83cb3e778","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6.5bp"},{"slot":18,"id":"18","venue":"uni_v3","pair":"USDC/cbBTC","feeBp":"30.00","depth":"$422/bp","vol":"$0.72M/d","address":"0xec558e484cc9f2210714e345298fdc53b253c27d","defaultOn":true,"note":"Tier A \u00b7 static 30bp"},{"slot":19,"id":"19","venue":"aero_cl_f8f2","pair":"WETH/cbBTC","feeBp":"8.00","depth":"$218/bp","vol":"$0.51M/d","address":"0x42d4a22cad0f5a49681a5715ce994af73a43b76b","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"slot":20,"id":"20","venue":"pcs_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$35/bp","vol":"$0.46M/d","address":"0xb775272e537cc670c65dc852908ad47015244eaf","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6.5bp"},{"slot":21,"id":"21","venue":"pcs_v3","pair":"WETH/cbBTC","feeBp":"5.00","depth":"$226/bp","vol":"$0.43M/d","address":"0xd974d59e30054cf1abeded0c9947b0d8baf90029","defaultOn":true,"note":"Tier A \u00b7 recycles cbBTC"},{"slot":22,"id":"22","venue":"pcs_v3","pair":"USDC/cbBTC","feeBp":"5.00","depth":"$66/bp","vol":"$0.37M/d","address":"0x26e263efdc91f0d3279e2ec2bd58a7ca5c2fce62","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6.5bp"},{"slot":23,"id":"23","venue":"aero_cl_f8f2","pair":"WETH/USDC","feeBp":"7.50","depth":"$33/bp","vol":"$0.35M/d","address":"0x3fe04a59ebd38cf06080a6f60a98d124eb59392a","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"slot":24,"id":"24","venue":"aero_cl_v1","pair":"WETH/cbBTC","feeBp":"25.95","depth":"$647/bp","vol":"$0.26M/d","address":"0x70acdf2ad0bf2402c957154f944c19ef4e1cbae1","defaultOn":false,"note":"Opt-in \u00b7 high dynamic fee"}]},{"key":"arb","name":"Arbitrum One","chainId":42161,"chainIdHex":"0xa4b1","nativeSym":"ETH","explorerTx":"https://arbiscan.io/tx/","explorerAddr":"https://arbiscan.io/address/","rpcHints":["https://arb1.arbitrum.io/rpc","https://arbitrum-one-rpc.publicnode.com"],"executor":"0x7a5c2f349d614f788b0d7cd439545e4a84e4489b","execKind":"v1","tokenCapNote":"5 / 32 tracked tokens (0 new tokens added)","banner":"Registers approved pools via setApprovedPool(pool, true) on the executor contract only.","pools":[{"id":"10","venue":"aero_cl","pair":"WBTC/USDC","feeBp":"7.59","depth":"$92/bp","vol":"$1.02M/d","address":"0x8e7dfd89de71e4a206295ca68760b2fc58ce053c","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"id":"11","venue":"pcs_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$66/bp","vol":"$0.79M/d","address":"0xd9e2a1a61b6e61b275cec326465d417e52c1b95c","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6bp"},{"id":"12","venue":"sushi_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$63/bp","vol":"$0.72M/d","address":"0xf3eb87c1f6020982173c908e7eb31aa66c1f0296","defaultOn":true,"note":"Tier A \u00b7 uniV3 callback"},{"id":"13","venue":"pcs_v3","pair":"WBTC/USDC","feeBp":"5.00","depth":"$35/bp","vol":"$0.63M/d","address":"0x843ac8dc6d34aeb07a56812b8b36429ee46bdd07","defaultOn":true,"note":"Tier A \u00b7 depth \u003c $50 floor"},{"id":"14","venue":"aero_cl","pair":"WETH/USDC","feeBp":"6.73","depth":"$27/bp","vol":"$0.39M/d","address":"0x30c83aaecc7ceabea96b881a62729a1df366efd5","defaultOn":true,"note":"Tier A \u00b7 depth spikes"},{"id":"15","venue":"pcs_v3","pair":"WETH/USDT","feeBp":"5.00","depth":"$29/bp","vol":"$0.34M/d","address":"0x0bacc7a9717e70ea0da5ac075889bd87d4c81197","defaultOn":true,"note":"Tier A \u00b7 depth spikes"},{"id":"16","venue":"uni_v3","pair":"WETH/USDC","feeBp":"30.00","depth":"$122/bp","vol":"$0.33M/d","address":"0xc473e2aee3441bf9240be85eb122abb059a3b57c","defaultOn":true,"note":"Tier A \u00b7 static 30bp"},{"id":"17","venue":"aero_cl","pair":"USDC/USDT","feeBp":"0.16","depth":"$122k/bp","vol":"$3.19M/d","address":"0x412cf90dc0e435e9f68d2d810b24fe7d2904085b","defaultOn":false,"note":"Opt-in \u00b7 stable rebalance"},{"id":"18","venue":"uni_v3","pair":"USDC/USDT","feeBp":"1.00","depth":"$201k/bp","vol":"$1.34M/d","address":"0xbe3ad6a5669dc0b8b12febc03608860c31e2eef6","defaultOn":false,"note":"Opt-in \u00b7 stable rebalance"}]}]};
+const CFG = {"treasury":"0xf64C86a778B4A398a0e08565e2A77C91c88cE895","create2Deployer":"0x4e59b44847b379578588920cA78FbF26c0B4956C","multicall":{"commit":"369dcd61b58fb20a3313b781daa1ec92c45c9813","address":"0x05827cf12EB3F5826488C47889FeC8Fb2F4cd89D","initcodeKeccak256":"0xb6a2814bf8d58ee56e79757673ea2a88cd767f295d77125c7eee5ee217308036","runtimeKeccak256":"0x4db1d49adee68828a0502da599152ff2dccfaf776af2ed4d1977112f76b8d386","create2Calldata":"0x000000000000000000000000000000000000000000000000000000000000000060a03461008e57601f61074938819003918201601f19168301916001600160401b038311848410176100925780849260209460405283398101031261008e57516001600160a01b03811680820361008e571561007c576080526040516106a290816100a7823960805181818160730152818160d001526102540152f35b604051632f62e27560e01b8152600490fd5b5f80fd5b634e487b7160e01b5f52604160045260245ffdfe6080604081815260049182361015610033575b50361561002657516344c990c360e01b8152fd5b516344c990c360e01b8152fd5b5f3560e01c9081635c3e9760146101fd5750806364494551146100a65763ee0fc12114610060575f610012565b346100a2575f3660031901126100a257517f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03168152602090f35b5f80fd5b50346100a25760203660031901126100a25781356001600160a01b0381811692918390036100a2577f00000000000000000000000000000000000000000000000000000000000000001633036101ef577f512cfb24d02d4e7970edab7af3d5fdf39d2fb60964fe5b8d7aa96b74d75c6acf805c6101df576001815d82156101cf573083146101b957479283156101a9576020945f80808088865af1610149610646565b9015610183575050905f917f6c342d9ac4bf6bed79338c7994cba033b8bdaf332b32e1793c0fd8e29aa740e8868551878152a25d51908152f35b8451636ceb3ddd60e01b815291820187905281906101a5906024830190610539565b0390fd5b8251631eda298560e01b81528590fd5b8151630d7bff4d60e11b81525f81860152602490fd5b815163d27b444360e01b81528490fd5b815163b5dfd9e560e01b81528490fd5b516282b42960e81b81529050fd5b60208484366003190183136100a257813567ffffffffffffffff8082116100a257366023830112156100a257818401359081116100a257602495868301928736918460051b0101116100a2576001600160a01b03907f00000000000000000000000000000000000000000000000000000000000000008216330361052c57507f512cfb24d02d4e7970edab7af3d5fdf39d2fb60964fe5b8d7aa96b74d75c6acf92835c61051c576001976001855d831561050c575f925f905b85821061048b57505034830361046f576102da6102d5859a989a6105fb565b6105c1565b98848a526102e7856105fb565b601f19015f5b8181106104605750505f5b85811061038f5750505050835f93927fc409c9a7918eb001ef067382e0bac7f1eeeb6f5ff95aa585be7e4255fca6488292825191825288820152a15d80519280840190808552855180925280838601938360051b8701019601925f905b8382106103625786880387f35b9091929394838061037e839a603f198b82030186528951610539565b999701959493919091019101610355565b61039d8187869d9b9d610577565b8881016103aa8183610613565b905015158061044f575b61043b57818a5f93928e6103d26103cb87966105ad565b9285610613565b8094519485928337810186815203930135905af16103ee610646565b901561041657908b91610401828c610681565b5261040c818b610681565b50019997996102f8565b886101a592948151958695635c0dee5d60e01b87528601528401526044830190610539565b50508751634aa4512760e01b815291820152fd5b50610459826105ad565b3b156103b4565b60608c82018c01528a016102ed565b8660449184885192634a09443160e01b84528301523490820152fd5b9093610498858786610577565b826104a2826105ad565b16156104f65730836104b3836105ad565b16146104e0578a013581018091116104ce57938a01906102b6565b8260118a634e487b7160e01b5f52525ffd5b8851630d7bff4d60e11b8152808b018790528490fd5b885163360de8d360e21b8152808b018790528490fd5b855163c2e5347d60e01b81528790fd5b845163b5dfd9e560e01b81528690fd5b6282b42960e81b81528590fd5b91908251928382525f5b848110610563575050825f602080949584010152601f8019910116010190565b602081830181015184830182015201610543565b91908110156105995760051b81013590605e19813603018212156100a2570190565b634e487b7160e01b5f52603260045260245ffd5b356001600160a01b03811681036100a25790565b6040519190601f01601f1916820167ffffffffffffffff8111838210176105e757604052565b634e487b7160e01b5f52604160045260245ffd5b67ffffffffffffffff81116105e75760051b60200190565b903590601e19813603018212156100a2570180359067ffffffffffffffff82116100a2576020019181360383136100a257565b3d1561067c573d9067ffffffffffffffff82116105e757610670601f8301601f19166020016105c1565b9182523d5f602084013e565b606090565b80518210156105995760209160051b01019056fea164736f6c6343000818000a000000000000000000000000f64c86a778b4a398a0e08565e2a77c91c88ce895"},"chains":[{"key":"bsc","name":"BSC","chainId":56,"chainIdHex":"0x38","nativeSym":"BNB","explorerTx":"https://bscscan.com/tx/","explorerAddr":"https://bscscan.com/address/","rpcHints":["https://bsc-dataseed.bnbchain.org","https://bsc-rpc.publicnode.com"],"executor":"0x79cff7a8923e897ca52d44cbb76e2e67e78f9297","execKind":"v1","trackedBase":5,"tokenCap":32,"trackedLabel":"USDT, WBNB, BTCB, USDC, ETH","slotNote":"","banner":"Approving pools grants swap-callback permission only (separate runtime configuration enables trading). Default selection checks 8 Tier-A pools (\u003c= 5 bp) and 13 verified Tier-B crypto/stable pools (5 + 8 = 13 / 32 tracked tokens). Tier-C tokenized equities/ETFs are opt-in and share BeaconProxy external compliance hooks; a dedicated executor/vault is recommended before funding them.","pools":[{"id":"10","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"uni_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"5.00","depth":"$2,900/bp","vol":"$7.03M/d","address":"0x0f338ec12d3f7c3d77a4b9fcc1f95f3fb6ad0ea6","defaultOn":true,"note":"Core major \u00b7 uniV3"},{"id":"11","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"5.00","depth":"$2,944/bp","vol":"$7.09M/d","address":"0xd0e226f674bbf064f54ab47f42473ff80db98cba","defaultOn":true,"note":"Core major \u00b7 pcsV3"},{"id":"12","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/BTCB (BTC/ETH)","feeBp":"5.00","depth":"$932/bp","vol":"$2.92M/d","address":"0x4bba1018b967e59220b22ca03f68821a3276c9a6","defaultOn":true,"note":"Core major \u00b7 BTCB/WETH"},{"id":"13","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"USDT/BTCB (BTC/USDT)","feeBp":"1.00","depth":"$74/bp","vol":"$5.99M/d","address":"0x247f51881d1e3ae0f759afb801413a6c948ef442","defaultOn":true,"note":"Core major \u00b7 pcsV3"},{"id":"14","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"1.00","depth":"$181/bp","vol":"$4.80M/d","address":"0x62fcb3c1794fb95bd8b1a97f6ad5d8a7e4943a1e","defaultOn":true,"note":"Core major \u00b7 pcsV3"},{"id":"15","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"uni_v3","pair":"USDT/BTCB (BTC/USDT)","feeBp":"5.00","depth":"$138/bp","vol":"$1.88M/d","address":"0x813c0decbb1097fff46d0ed6a39fb5f6a83043f4","defaultOn":true,"note":"Core major \u00b7 uniV3"},{"id":"16","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/USDT (ETH/USDT)","feeBp":"5.00","depth":"$52/bp","vol":"$0.73M/d","address":"0xbe141893e4c6ad9272e8c04bab7e6a10604501a5","defaultOn":true,"note":"Core major \u00b7 pcsV3"},{"id":"17","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"uni_v3","pair":"BTCB/WBNB (BNB/BTC)","feeBp":"5.00","depth":"$707/bp","vol":"$1.35M/d","address":"0x28df0835942396b7a1b7ae1cd068728e6ddbbafd","defaultOn":true,"note":"Core major \u00b7 uniV3"},{"id":"18","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"USDT/USDC","feeBp":"1.00","depth":"$240k/bp","vol":"$6.27M/d","address":"0x92b7807bf19b7dddf89b706143896d05228f3121","defaultOn":false,"note":"Opt-in \u00b7 stable"},{"id":"19","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"USDT/USDC","feeBp":"5.00","depth":"$206k/bp","vol":"$1.55M/d","address":"0x4f31fa980a675570939b737ebdde0471a4be40eb","defaultOn":false,"note":"Opt-in \u00b7 stable"},{"id":"B1","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["ZEC"],"venue":"uni_v3","pair":"ZEC/USDT","feeBp":"30.00","depth":"$185/bp","vol":"$1.35M/d","address":"0x4d1b90273d5b0ea98101154d73a6c7d7a19884db","defaultOn":true,"note":"Major \u00b7 uniV3"},{"id":"B2","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["SOL"],"venue":"pcs_v3","pair":"SOL/WBNB","feeBp":"5.00","depth":"$171/bp","vol":"$1.19M/d","address":"0xbffec96e8f3b5058b1817c14e4380758fada01ef","defaultOn":true,"note":"Major \u00b7 pcsV3"},{"id":"B3","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["CAKE"],"venue":"pcs_v3","pair":"Cake/WBNB","feeBp":"5.00","depth":"$140/bp","vol":"$0.67M/d","address":"0xafb2da14056725e3ba3a30dd846b6bbbd7886c56","defaultOn":true,"note":"Major \u00b7 pcsV3"},{"id":"B4","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["ZEC"],"venue":"pcs_v3","pair":"ZEC/WBNB","feeBp":"25.00","depth":"$57/bp","vol":"$0.52M/d","address":"0xbd0dbc5830d49ee8b3f068bff495e891e015fd7c","defaultOn":true,"note":"Major \u00b7 pcsV3"},{"id":"B5","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["USD1"],"venue":"pcs_v3","pair":"USDT/USD1","feeBp":"1.00","depth":"$10.5k/bp","vol":"$25.3k/1h","address":"0x9c4ee895e4f6ce07ada631c508d1306db7502cce","defaultOn":true,"note":"Stablecoin \u00b7 pcsV3"},{"id":"B6","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["USD1"],"venue":"pcs_v3","pair":"USDC/USD1","feeBp":"1.00","depth":"$16.4k/bp","vol":"$24.7k/1h","address":"0xb3f27fe82bd1e5d7458e02b543cf0c6610ffad83","defaultOn":true,"note":"Stablecoin \u00b7 pcsV3"},{"id":"B7","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["CAKE"],"venue":"pcs_v3","pair":"Cake/USDT","feeBp":"25.00","depth":"$104/bp","vol":"$14.0k/1h","address":"0x7f51c8aaa6b0599abd16674e2b17fec7a9f674a1","defaultOn":true,"note":"Major \u00b7 pcsV3"},{"id":"B8","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["LINK"],"venue":"pcs_v3","pair":"WBNB/LINK","feeBp":"25.00","depth":"$101/bp","vol":"$6.7k/1h","address":"0x0e1893beeb4d0913d26b9614b18aea29c56d94b9","defaultOn":true,"note":"Major \u00b7 pcsV3"},{"id":"B9","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["USD1"],"venue":"uni_v3","pair":"USDT/USD1","feeBp":"1.00","depth":"$3,804/bp","vol":"$6.4k/1h","address":"0xf150d29d92e7460a1531cbc9d1abeab33d6998e4","defaultOn":true,"note":"Stablecoin \u00b7 uniV3"},{"id":"B10","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["UNI"],"venue":"uni_v3","pair":"WBNB/UNI","feeBp":"30.00","depth":"$157/bp","vol":"$3.7k/1h","address":"0x913a4ed1636c474e6451b5e9249d94046a24bb33","defaultOn":true,"note":"Major \u00b7 uniV3"},{"id":"B11","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["CAKE"],"venue":"pcs_v3","pair":"Cake/WBNB","feeBp":"25.00","depth":"$384/bp","vol":"$2.6k/1h","address":"0x133b3d95bad5405d14d53473671200e9342896bf","defaultOn":true,"note":"Major \u00b7 pcsV3"},{"id":"B12","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["DOGE"],"venue":"pcs_v3","pair":"DOGE/WBNB","feeBp":"25.00","depth":"$87/bp","vol":"$181/1h","address":"0xce6160bb594fc055c943f59de92cee30b8c6b32c","defaultOn":true,"note":"Major \u00b7 pcsV3"},{"id":"B13","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["FDUSD"],"venue":"uni_v3","pair":"USDT/FDUSD","feeBp":"5.00","depth":"$159/bp","vol":"$117/1h","address":"0x8b53b3e4602f86ed5dd1d7fb76733aac8f386acd","defaultOn":true,"note":"Stablecoin \u00b7 uniV3"},{"id":"C1","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["BNCB"],"venue":"pcs_v3","pair":"BNCB/WBNB","feeBp":"1.00","depth":"$130/bp","vol":"$5.90M/d","address":"0xfc58462502b7c47f166292df6e6b11e1ae41f314","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C2","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["SPCXB"],"venue":"uni_v3","pair":"USDT/SPCXB","feeBp":"5.00","depth":"$123/bp","vol":"$2.95M/d","address":"0x51a45a72cc96ca3ba615e25e80a6af2740ae2e2d","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C3","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["QQQB"],"venue":"pcs_v3","pair":"QQQB/USDT","feeBp":"5.00","depth":"$409/bp","vol":"$2.34M/d","address":"0x7c84f9943ec82cf2233c97a7ee417f18bd2ec295","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C4","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["SOXLB"],"venue":"pcs_v3","pair":"USDT/SOXLB","feeBp":"25.00","depth":"$53/bp","vol":"$2.31M/d","address":"0x3d7d950377eca7b4af7233716ff17def00ab2045","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C5","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["BABAB"],"venue":"pcs_v3","pair":"BABAB/USDT","feeBp":"25.00","depth":"$913/bp","vol":"$1.75M/d","address":"0xfd95cb1391999006eb91797a7c62acfe88b20292","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C6","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["FXIon"],"venue":"pcs_v3","pair":"USDT/FXIon","feeBp":"25.00","depth":"$1,700/bp","vol":"$1.74M/d","address":"0x8768c8969e177575e37435b8295afa2dfb231c86","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C7","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["FXIon"],"venue":"pcs_v3","pair":"FXIon/WBNB","feeBp":"25.00","depth":"$363/bp","vol":"$1.50M/d","address":"0x02eda8dbc97a0c9adfbbfab589430d76a7c7f5b6","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C8","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["BNCB"],"venue":"pcs_v3","pair":"BNCB/WBNB","feeBp":"25.00","depth":"$662/bp","vol":"$1.42M/d","address":"0x320e8096e5e7a46e43446141a5b15d801fc596f5","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."},{"id":"C9","tier":"C","badge":"Tier C \u00b7 Separate vault recommended","badgeKind":"c","newTokens":["QQQB"],"venue":"pcs_v3","pair":"QQQB/WBNB","feeBp":"5.00","depth":"$83/bp","vol":"$0.88M/d","address":"0x47bc06722295ac316a569eef87ac32faa455f441","defaultOn":false,"note":"BeaconProxy RWA/ETF \u00b7 Separate vault rec."}]},{"key":"base","name":"Base","chainId":8453,"chainIdHex":"0x2105","nativeSym":"ETH","explorerTx":"https://basescan.org/tx/","explorerAddr":"https://basescan.org/address/","rpcHints":["https://mainnet.base.org","https://base-rpc.publicnode.com"],"executor":"0xB221f5501F7dB3B3210ff0E0526020292216D63f","execKind":"v2","trackedBase":3,"tokenCap":64,"trackedLabel":"WETH, cbBTC, USDC","slotNote":"Compact slots 15\u201367 (slot 6 stays empty)","banner":"UniV3 WETH/USDC 0.30% ($53.53M/24h) is already registered at slot 10 (0 owner txs). Compact V2 registerCompactPool(slot, pool, false) assigns slots 15\u201324 (Tier A), 25\u201343 (Tier B crypto/stables, +13 tokens), and 44\u201367 (opt-in Tier C tokenized equities/pre-IPO, +21 tokens); slot 6 stays empty. Verifies hotExecutor != treasury before handover. For Tier-C B20 0xef equities, a separate executor/vault is recommended before funding.","pools":[{"slot":15,"id":"15","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl_v2","pair":"WETH/USDC","feeBp":"9.28","depth":"$374/bp","vol":"$5.61M/d","address":"0x2a430bebd2082d8e05d56d64dede8944279bbc24","defaultOn":true,"note":"Dynamic fee"},{"slot":16,"id":"16","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"uni_v3","pair":"WETH/cbBTC","feeBp":"30.00","depth":"$3,938/bp","vol":"$1.25M/d","address":"0x8c7080564b5a792a33ef2fd473fba6364d5495e5","defaultOn":true,"note":"Static 30bp"},{"slot":17,"id":"17","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl_v1","pair":"USDC/cbBTC","feeBp":"6.00","depth":"$48/bp","vol":"$0.78M/d","address":"0x4e962bb3889bf030368f56810a9c96b83cb3e778","defaultOn":true,"note":"Native \u003c=6.5bp"},{"slot":18,"id":"18","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"uni_v3","pair":"USDC/cbBTC","feeBp":"30.00","depth":"$422/bp","vol":"$0.72M/d","address":"0xec558e484cc9f2210714e345298fdc53b253c27d","defaultOn":true,"note":"Static 30bp"},{"slot":19,"id":"19","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl_f8f2","pair":"WETH/cbBTC","feeBp":"8.00","depth":"$218/bp","vol":"$0.51M/d","address":"0x42d4a22cad0f5a49681a5715ce994af73a43b76b","defaultOn":true,"note":"Dynamic fee"},{"slot":20,"id":"20","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$35/bp","vol":"$0.46M/d","address":"0xb775272e537cc670c65dc852908ad47015244eaf","defaultOn":true,"note":"Native \u003c=6.5bp"},{"slot":21,"id":"21","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/cbBTC","feeBp":"5.00","depth":"$226/bp","vol":"$0.43M/d","address":"0xd974d59e30054cf1abeded0c9947b0d8baf90029","defaultOn":true,"note":"Recycles cbBTC"},{"slot":22,"id":"22","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"USDC/cbBTC","feeBp":"5.00","depth":"$66/bp","vol":"$0.37M/d","address":"0x26e263efdc91f0d3279e2ec2bd58a7ca5c2fce62","defaultOn":true,"note":"Native \u003c=6.5bp"},{"slot":23,"id":"23","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl_f8f2","pair":"WETH/USDC","feeBp":"7.50","depth":"$33/bp","vol":"$0.35M/d","address":"0x3fe04a59ebd38cf06080a6f60a98d124eb59392a","defaultOn":true,"note":"Dynamic fee"},{"slot":24,"id":"24","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl_v1","pair":"WETH/cbBTC","feeBp":"25.95","depth":"$647/bp","vol":"$0.26M/d","address":"0x70acdf2ad0bf2402c957154f944c19ef4e1cbae1","defaultOn":false,"note":"Opt-in \u00b7 high dynamic fee"},{"slot":25,"id":"25","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["AERO"],"venue":"aero_cl_v2","pair":"AERO/USDC","feeBp":"1.96","depth":"$204/bp","vol":"$10.02M/d","address":"0x422df9aa896e883c9cdcbad309c0785b7364a1cf","defaultOn":true,"note":"Aero v2 token"},{"slot":26,"id":"26","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["AERO"],"venue":"aero_cl_v2","pair":"AERO/WETH","feeBp":"11.29","depth":"$5,082/bp","vol":"$8.93M/d","address":"0xc85d5cb72d1aad6f152a8decad228ae4a59ac9b3","defaultOn":true,"note":"Aero v2 token"},{"slot":27,"id":"27","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["SOL"],"venue":"aero_cl_v2","pair":"SOL/cbBTC","feeBp":"2.16","depth":"$209/bp","vol":"$3.46M/d","address":"0xc01c2800186207270ba5386532a8173c5b7dd194","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":28,"id":"28","tier":"B","badge":"Tier B \u00b7 B20","badgeKind":"b20","newTokens":["cbZEC"],"venue":"aero_cl_v2","pair":"USDC/cbZEC","feeBp":"20.00","depth":"$551/bp","vol":"$3.10M/d","address":"0xe7030be388b8e247abe0c9fa876673e83fbcbd3c","defaultOn":true,"note":"B20 0xef \u00b7 exit sim ok"},{"slot":29,"id":"29","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["cbXRP"],"venue":"aero_cl_v2","pair":"WETH/cbXRP","feeBp":"4.66","depth":"$553/bp","vol":"$2.79M/d","address":"0xf0844016f0e92099d3d56ee13c6a50df59e08781","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":30,"id":"30","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["HYPE"],"venue":"aero_cl_v2","pair":"HYPE/WETH","feeBp":"3.30","depth":"$199/bp","vol":"$2.21M/d","address":"0x042adaf267e0ddb89cd1b264a16ada127e0285ce","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":31,"id":"31","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["VVV"],"venue":"aero_cl_v2","pair":"USDC/VVV","feeBp":"20.74","depth":"$195/bp","vol":"$2.11M/d","address":"0xc5de7f0514e7531dea5d71a30597c4cf131f533a","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":32,"id":"32","tier":"B","badge":"Tier B \u00b7 B20","badgeKind":"b20","newTokens":["cbHYPE"],"venue":"aero_cl_v2","pair":"USDC/cbHYPE","feeBp":"20.00","depth":"$2,740/bp","vol":"$1.73M/d","address":"0xd80f5c0c76818cc52f0056d51713facc12311bc2","defaultOn":true,"note":"B20 0xef \u00b7 exit sim ok"},{"slot":33,"id":"33","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["EURC"],"venue":"aero_cl_v2","pair":"EURC/USDC","feeBp":"0.70","depth":"$3,527/bp","vol":"$1.67M/d","address":"0xdc65a7a69e1d647b12e87de6c1c7a84db80c0703","defaultOn":true,"note":"FX stable \u00b7 ts=50"},{"slot":34,"id":"34","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["EURC"],"venue":"aero_cl_v2","pair":"EURC/USDC","feeBp":"0.70","depth":"$2,807/bp","vol":"$1.63M/d","address":"0x6eaec4f69c92bd16a4b018ceb6fe7a446a113598","defaultOn":true,"note":"FX stable \u00b7 ts=1"},{"slot":35,"id":"35","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["SOL"],"venue":"aero_cl_v2","pair":"SOL/USDC","feeBp":"2.34","depth":"$112/bp","vol":"$1.50M/d","address":"0x868eed6bad4bd368cd053b766f84cc727697589a","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":36,"id":"36","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["VVV"],"venue":"uni_v3","pair":"USDC/VVV","feeBp":"30.00","depth":"$139/bp","vol":"$1.19M/d","address":"0x67a11022b7b6ed66f81233f6c8ed6e48f7826530","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":37,"id":"37","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["cbETH"],"venue":"aero_cl_v2","pair":"cbETH/cbBTC","feeBp":"4.10","depth":"$272/bp","vol":"$1.03M/d","address":"0x5e3c5083f27654fac92126cb3fbd8773306cd90d","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":38,"id":"38","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["SOL"],"venue":"aero_cl_v2","pair":"SOL/WETH","feeBp":"4.54","depth":"$95/bp","vol":"$1.02M/d","address":"0xf6c259eb2ac81e4269eb6159e921faebcaf0f4f0","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":39,"id":"39","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["USDT"],"venue":"aero_cl_v1","pair":"USDC/USDT","feeBp":"0.08","depth":"$41.2k/bp","vol":"$0.96M/d","address":"0xa41bc0affba7fd420d186b84899d7ab2ac57fcd1","defaultOn":true,"note":"Stablecoin"},{"slot":40,"id":"40","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["ZRO"],"venue":"aero_cl_v2","pair":"WETH/ZRO","feeBp":"10.22","depth":"$71/bp","vol":"$0.62M/d","address":"0x0f21a72a02dc78217c2987826d061500aecf7707","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":41,"id":"41","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["MORPHO"],"venue":"uni_v3","pair":"WETH/MORPHO","feeBp":"30.00","depth":"$201/bp","vol":"$0.52M/d","address":"0x2f42df4af5312b492e9d7f7b2110d9c7bf2d9e4f","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":42,"id":"42","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["cbXRP"],"venue":"pcs_v3","pair":"WETH/cbXRP","feeBp":"5.00","depth":"$157/bp","vol":"$0.48M/d","address":"0x170b6bfc071426aab7c81ae12383219facbb6b6a","defaultOn":true,"note":"Crypto \u00b7 pcsV3"},{"slot":43,"id":"43","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["AVNT"],"venue":"aero_cl_v2","pair":"AVNT/USDC","feeBp":"25.78","depth":"$380/bp","vol":"$0.30M/d","address":"0x67b3cf9f0b878eac7aa6cc118cd17f4fce7bceac","defaultOn":true,"note":"Crypto \u00b7 uniV3"},{"slot":44,"id":"44","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["NVDAc"],"venue":"aero_cl_v2","pair":"USDC/NVDAc","feeBp":"1.58","depth":"$1,956/bp","vol":"$31.64M/d","address":"0xf668e21993f0acd7ab00bb1cfbaed0df28a3c8ec","defaultOn":false,"note":"B20 0xef \u00b7 exit sim ok \u00b7 Separate vault rec."},{"slot":45,"id":"45","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["SNDKc"],"venue":"aero_cl_v2","pair":"USDC/SNDKc","feeBp":"2.21","depth":"$317/bp","vol":"$20.22M/d","address":"0x2836e062a3fe75943a7f4a552e2365b98e414e75","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":46,"id":"46","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["METAc"],"venue":"aero_cl_v2","pair":"USDC/METAc","feeBp":"2.68","depth":"$320/bp","vol":"$15.47M/d","address":"0xd072410fa13d242e1d53721bcf7af02e3455dc96","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":47,"id":"47","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["ANTc"],"venue":"aero_cl_v2","pair":"USDC/ANTc","feeBp":"5.00","depth":"$423/bp","vol":"$13.68M/d","address":"0x599c4225fe90214795a0be228d20d7680f8ced15","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":48,"id":"48","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["AMZNc"],"venue":"aero_cl_v2","pair":"USDC/AMZNc","feeBp":"7.75","depth":"$1,087/bp","vol":"$12.40M/d","address":"0x532e0f46d1e528507fc9454d5847c231f23bddf6","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":49,"id":"49","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["SPCXc"],"venue":"aero_cl_v2","pair":"USDC/SPCXc","feeBp":"4.00","depth":"$315/bp","vol":"$10.91M/d","address":"0x880db7dda4407d99508574e680d067d1164b3cfe","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":50,"id":"50","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["GOOGLc"],"venue":"aero_cl_v2","pair":"USDC/GOOGLc","feeBp":"4.70","depth":"$684/bp","vol":"$10.54M/d","address":"0x16c70f04c3080a127486cdf5a4c33c066bbf47c3","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":51,"id":"51","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["NVDAc"],"venue":"aero_cl_v2","pair":"WETH/NVDAc","feeBp":"3.81","depth":"$239/bp","vol":"$7.60M/d","address":"0xce56168c09f4b7fca30523822c48008705c01156","defaultOn":false,"note":"B20 0xef \u00b7 exit sim ok \u00b7 Separate vault rec."},{"slot":52,"id":"52","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["MUc"],"venue":"aero_cl_v2","pair":"USDC/MUc","feeBp":"2.40","depth":"$226/bp","vol":"$7.28M/d","address":"0x41e21950362b1014bc629252ecfff8fca5f1646c","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":53,"id":"53","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["TSLAc"],"venue":"aero_cl_v2","pair":"USDC/TSLAc","feeBp":"2.81","depth":"$266/bp","vol":"$5.27M/d","address":"0x7a33000372f3f028f074182ccb9d16cbeefbf920","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":54,"id":"54","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["AAPLc"],"venue":"aero_cl_v2","pair":"USDC/AAPLc","feeBp":"3.93","depth":"$299/bp","vol":"$4.39M/d","address":"0xf5fcb9cdafce67d50afef298f88e709d2b946ba6","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":55,"id":"55","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["AMDc"],"venue":"aero_cl_v2","pair":"USDC/AMDc","feeBp":"5.25","depth":"$72/bp","vol":"$4.38M/d","address":"0x138cb591c4a7d854d796e1906af8228d84cb7642","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":56,"id":"56","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["MSTRc"],"venue":"aero_cl_v2","pair":"USDC/MSTRc","feeBp":"4.17","depth":"$90/bp","vol":"$4.34M/d","address":"0x66dcd42e6314b287110922ae36cb2a8bdeecc153","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":57,"id":"57","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["MSTRc"],"venue":"aero_cl_v2","pair":"MSTRc/cbBTC","feeBp":"5.25","depth":"$217/bp","vol":"$4.33M/d","address":"0x988b949de9d3a3d2172f22c19694c7a5148c9e87","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":58,"id":"58","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["MSFTc"],"venue":"aero_cl_v2","pair":"USDC/MSFTc","feeBp":"4.64","depth":"$331/bp","vol":"$3.90M/d","address":"0x2740c0faab738f6e346e545fde02aef9b1a01ee7","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":59,"id":"59","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["ORCLc"],"venue":"aero_cl_v2","pair":"USDC/ORCLc","feeBp":"5.25","depth":"$255/bp","vol":"$3.64M/d","address":"0x62b5452e80e50b047dcf6dd3fb6a1d266c678eb5","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":60,"id":"60","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["PLTRc"],"venue":"aero_cl_v2","pair":"USDC/PLTRc","feeBp":"5.42","depth":"$141/bp","vol":"$1.76M/d","address":"0xa0473ced0cd1bfb857e3e04b5fa4b6af18c5e44d","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":61,"id":"61","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["INTCc"],"venue":"aero_cl_v2","pair":"USDC/INTCc","feeBp":"5.25","depth":"$178/bp","vol":"$1.41M/d","address":"0x3d384288fa79b51de882b06b617ab7989ccad4f3","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":62,"id":"62","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["NFLXc"],"venue":"aero_cl_v2","pair":"USDC/NFLXc","feeBp":"5.25","depth":"$99/bp","vol":"$1.40M/d","address":"0x67ba8dbedc6d7f93f0f5967aa2420715f1edc756","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":63,"id":"63","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["BEc"],"venue":"aero_cl_v2","pair":"USDC/BEc","feeBp":"5.25","depth":"$155/bp","vol":"$1.16M/d","address":"0xde2bfe5409ad9e825cdb3562a06edafb9d753dfc","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":64,"id":"64","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["GOOGLc"],"venue":"aero_cl_v2","pair":"WETH/GOOGLc","feeBp":"1.58","depth":"$72/bp","vol":"$1.03M/d","address":"0x0cabc1f570fc7e80af454b5bc839b4014b4acfd1","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":65,"id":"65","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["CRCLc"],"venue":"aero_cl_v2","pair":"USDC/CRCLc","feeBp":"5.25","depth":"$155/bp","vol":"$0.77M/d","address":"0x294666ad6a415e8c33af801225c04079bb4f1133","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":66,"id":"66","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["AVGOc"],"venue":"aero_cl_v2","pair":"USDC/AVGOc","feeBp":"5.25","depth":"$217/bp","vol":"$0.74M/d","address":"0x086a1447d0851f0aea9d09d6c547fec8e97be413","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."},{"slot":67,"id":"67","tier":"C","badge":"Tier C \u00b7 Equity","badgeKind":"c","newTokens":["MRNAc"],"venue":"aero_cl_v2","pair":"USDC/MRNAc","feeBp":"5.25","depth":"$145/bp","vol":"$0.45M/d","address":"0x4ae3780242f43ef63c471fb8c2e9d30ec5fd5821","defaultOn":false,"note":"B20 0xef \u00b7 Separate vault rec."}]},{"key":"arb","name":"Arbitrum One","chainId":42161,"chainIdHex":"0xa4b1","nativeSym":"ETH","explorerTx":"https://arbiscan.io/tx/","explorerAddr":"https://arbiscan.io/address/","rpcHints":["https://arb1.arbitrum.io/rpc","https://arbitrum-one-rpc.publicnode.com"],"executor":"0x7a5c2f349d614f788b0d7cd439545e4a84e4489b","execKind":"v1","trackedBase":5,"tokenCap":32,"trackedLabel":"WBTC, USDC, WETH, ARB, USDT0","slotNote":"","banner":"Registers approved pools via setApprovedPool(pool, true) on the executor contract only (separate runtime configuration enables trading). Default selection checks 7 Tier-A pools and 13 verified Tier-B crypto/stable pools (5 + 10 = 15 / 32 tracked tokens). Arbitrum has no Tier-C tokenized equities; All matches Tier A + B.","pools":[{"id":"10","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl","pair":"WBTC/USDC","feeBp":"7.59","depth":"$92/bp","vol":"$1.02M/d","address":"0x8e7dfd89de71e4a206295ca68760b2fc58ce053c","defaultOn":true,"note":"Dynamic fee"},{"id":"11","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$66/bp","vol":"$0.79M/d","address":"0xd9e2a1a61b6e61b275cec326465d417e52c1b95c","defaultOn":true,"note":"Native \u003c=6bp"},{"id":"12","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"sushi_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$63/bp","vol":"$0.72M/d","address":"0xf3eb87c1f6020982173c908e7eb31aa66c1f0296","defaultOn":true,"note":"uniV3 callback"},{"id":"13","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WBTC/USDC","feeBp":"5.00","depth":"$35/bp","vol":"$0.63M/d","address":"0x843ac8dc6d34aeb07a56812b8b36429ee46bdd07","defaultOn":true,"note":"Depth \u003c $50 floor"},{"id":"14","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl","pair":"WETH/USDC","feeBp":"6.73","depth":"$27/bp","vol":"$0.39M/d","address":"0x30c83aaecc7ceabea96b881a62729a1df366efd5","defaultOn":true,"note":"Depth spikes"},{"id":"15","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"pcs_v3","pair":"WETH/USDT","feeBp":"5.00","depth":"$29/bp","vol":"$0.34M/d","address":"0x0bacc7a9717e70ea0da5ac075889bd87d4c81197","defaultOn":true,"note":"Depth spikes"},{"id":"16","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"uni_v3","pair":"WETH/USDC","feeBp":"30.00","depth":"$122/bp","vol":"$0.33M/d","address":"0xc473e2aee3441bf9240be85eb122abb059a3b57c","defaultOn":true,"note":"Static 30bp"},{"id":"17","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"aero_cl","pair":"USDC/USDT","feeBp":"0.16","depth":"$122k/bp","vol":"$3.19M/d","address":"0x412cf90dc0e435e9f68d2d810b24fe7d2904085b","defaultOn":false,"note":"Opt-in \u00b7 stable rebalance"},{"id":"18","tier":"A","badge":"Tier A","badgeKind":"a","newTokens":[],"venue":"uni_v3","pair":"USDC/USDT","feeBp":"1.00","depth":"$201k/bp","vol":"$1.34M/d","address":"0xbe3ad6a5669dc0b8b12febc03608860c31e2eef6","defaultOn":false,"note":"Opt-in \u00b7 stable rebalance"},{"id":"B1","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["USDG"],"venue":"aero_cl","pair":"USDG/USDT","feeBp":"0.11","depth":"$451.9k/bp","vol":"$5.55M/d","address":"0x81659867a8ce20bb57be82fd9184f2ff1f887605","defaultOn":true,"note":"Stablecoin \u00b7 uniV3"},{"id":"B2","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["USDG"],"venue":"aero_cl","pair":"USDG/USDC","feeBp":"0.09","depth":"$1.02M/bp","vol":"$5.15M/d","address":"0x09328be718d89228a985471bb470988a34d0b162","defaultOn":true,"note":"Stablecoin \u00b7 uniV3"},{"id":"B3","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["cbBTC"],"venue":"uni_v3","pair":"WBTC/cbBTC","feeBp":"1.00","depth":"$27.1k/bp","vol":"$3.08M/d","address":"0x9b42809aaae8d088ee01fe637e948784730f0386","defaultOn":true,"note":"LST/BTC wrap \u00b7 uniV3"},{"id":"B4","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["wstETH"],"venue":"uni_v3","pair":"wstETH/WETH","feeBp":"1.00","depth":"$18.6k/bp","vol":"$0.27M/d","address":"0x35218a1cbac5bbc3e57fd9bd38219d37571b3537","defaultOn":true,"note":"LST/BTC wrap \u00b7 uniV3"},{"id":"B5","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["EURe"],"venue":"uni_v3","pair":"EURe/USDC","feeBp":"5.00","depth":"$203/bp","vol":"$0.19M/d","address":"0x529ed071c8c242659b19fa79308db84cef0393f0","defaultOn":true,"note":"FX stable \u00b7 uniV3"},{"id":"B6","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["LINK"],"venue":"uni_v3","pair":"WETH/LINK","feeBp":"30.00","depth":"$126/bp","vol":"$0.17M/d","address":"0x468b88941e7cc0b88c1869d68ab6b570bcef62ff","defaultOn":true,"note":"Major \u00b7 uniV3"},{"id":"B7","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["DAI"],"venue":"uni_v3","pair":"DAI/USDT","feeBp":"1.00","depth":"$27.0k/bp","vol":"$0.12M/d","address":"0x7f580f8a02b759c350e6b8340e7c2d4b8162b6a9","defaultOn":true,"note":"Stablecoin \u00b7 uniV3"},{"id":"B8","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["GMX"],"venue":"uni_v3","pair":"WETH/GMX","feeBp":"30.00","depth":"$68/bp","vol":"$0.11M/d","address":"0x1aeedd3727a6431b8f070c0afaa81cc74f273882","defaultOn":true,"note":"Major \u00b7 uniV3"},{"id":"B9","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["DAI"],"venue":"uni_v3","pair":"USDC/DAI","feeBp":"1.00","depth":"$39.4k/bp","vol":"$88k/d","address":"0x7cf803e8d82a50504180f417b8bc7a493c0a0503","defaultOn":true,"note":"Stablecoin \u00b7 uniV3"},{"id":"B10","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["tBTC"],"venue":"uni_v3","pair":"WBTC/tBTC","feeBp":"1.00","depth":"$3,309/bp","vol":"$62k/d","address":"0x889af944e95788f770983062b13b5a52e367029b","defaultOn":true,"note":"LST/BTC wrap \u00b7 uniV3"},{"id":"B11","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["SOL"],"venue":"uni_v3","pair":"SOL/WETH","feeBp":"30.00","depth":"$52/bp","vol":"$45k/d","address":"0xdaf544bcab17e2dcd293c3af28e67c7e8b5a49ee","defaultOn":true,"note":"Major \u00b7 uniV3"},{"id":"B12","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["weETH"],"venue":"uni_v3","pair":"weETH/WETH","feeBp":"1.00","depth":"$156/bp","vol":"$48/1h","address":"0x14353445c8329df76e6f15e9ead18fa2d45a8bb6","defaultOn":true,"note":"LST/BTC wrap \u00b7 uniV3"},{"id":"B13","tier":"B","badge":"Tier B","badgeKind":"b","newTokens":["weETH"],"venue":"uni_v3","pair":"weETH/WETH","feeBp":"30.00","depth":"$286/bp","vol":"$0/1h","address":"0xa169d1ab5c948555954d38700a6cdaa7a4e0c3a0","defaultOn":true,"note":"LST/BTC wrap \u00b7 uniV3"}]}]};
 
 // Pure-JS Keccak-256 (Ethereum padding 0x01) for verifying deployed runtime codehash.
 const K_RC = [
@@ -215,6 +243,7 @@ const SEL = {
   TREASURY: "0x2d2c5565",
   hotExecutor: "0xcbfd30c9",
   paused: "0x5c975abb",
+  trackedTokenCount: "0x15dfd643",
   transferOwnership: "0xf2fde38b",
   acceptOwnership: "0x79ba5097",
   registerCompactPool: "0x08bb7b47",
@@ -278,10 +307,12 @@ let connectedAcct = null;
 let activeKey = CFG.chains[0].key;
 let busy = false;
 const selected = {};
+const viewTier = {};
 const live = {};
 
 for (const ch of CFG.chains) {
   selected[ch.key] = new Set(ch.pools.filter(p => p.defaultOn).map(p => p.address.toLowerCase()));
+  viewTier[ch.key] = "ALL";
   live[ch.key] = null;
 }
 
@@ -423,7 +454,7 @@ async function refreshActive(switchNet = false) {
   }
   const ex = ch.executor;
   const mc = CFG.multicall.address;
-  const [balHex, ownerHex, pendHex, treasHex, pausedHex, c2Code, mcCode, hotHex] = await Promise.all([
+  const [balHex, ownerHex, pendHex, treasHex, pausedHex, c2Code, mcCode, hotHex, trackedHex] = await Promise.all([
     rpc("eth_getBalance", [CFG.treasury, "latest"]),
     ethCall(ex, SEL.owner),
     ethCall(ex, SEL.pendingOwner),
@@ -432,6 +463,7 @@ async function refreshActive(switchNet = false) {
     rpc("eth_getCode", [CFG.create2Deployer, "latest"]),
     rpc("eth_getCode", [mc, "latest"]),
     ch.execKind === "v2" ? ethCall(ex, SEL.hotExecutor) : Promise.resolve(null),
+    ch.execKind === "v2" ? ethCall(ex, SEL.trackedTokenCount) : Promise.resolve(null),
   ]);
   const mcDeployed = !!(mcCode && mcCode !== "0x" && mcCode.length > 2);
   let mcCodeHash = null;
@@ -441,28 +473,40 @@ async function refreshActive(switchNet = false) {
     mcController = decAddr(await ethCall(mc, SEL.CONTROLLER));
   }
   const poolState = {};
-  for (const p of ch.pools) {
-    const a = p.address.toLowerCase();
-    const blHex = await ethCall(ex, SEL.ownPoolBlacklist + padAddr(a));
-    const bl = decBig(blHex) !== 0n;
-    if (ch.execKind === "v2") {
-      const [idP1Hex, slotHex] = await Promise.all([
-        ethCall(ex, SEL.poolIdPlusOneByAddr + padAddr(a)),
-        ethCall(ex, SEL.poolSlotById + padUint(p.slot)),
-      ]);
-      const idP1 = Number(decBig(idP1Hex));
-      const slotVal = decBig(slotHex);
-      const occupant = "0x" + (slotVal & ((1n << 160n) - 1n)).toString(16).padStart(40, "0");
-      poolState[a] = {
-        approved: idP1 > 0,
-        registeredSlot: idP1 > 0 ? idP1 - 1 : null,
-        slotConflict: occupant !== ZERO_ADDR && !same(occupant, a) ? occupant : null,
-        blacklisted: bl,
-      };
-    } else {
-      const apprHex = await ethCall(ex, SEL.approvedPools + padAddr(a));
-      poolState[a] = { approved: decBig(apprHex) !== 0n, registeredSlot: null, slotConflict: null, blacklisted: bl };
-    }
+  const chunkSize = 6;
+  for (let i = 0; i < ch.pools.length; i += chunkSize) {
+    if (ch.key !== activeKey) return;
+    const slice = ch.pools.slice(i, i + chunkSize);
+    await Promise.all(slice.map(async p => {
+      const a = p.address.toLowerCase();
+      if (ch.execKind === "v2") {
+        const [blHex, idP1Hex, slotHex] = await Promise.all([
+          ethCall(ex, SEL.ownPoolBlacklist + padAddr(a)),
+          ethCall(ex, SEL.poolIdPlusOneByAddr + padAddr(a)),
+          ethCall(ex, SEL.poolSlotById + padUint(p.slot)),
+        ]);
+        const idP1 = Number(decBig(idP1Hex));
+        const slotVal = decBig(slotHex);
+        const occupant = "0x" + (slotVal & ((1n << 160n) - 1n)).toString(16).padStart(40, "0");
+        poolState[a] = {
+          approved: idP1 > 0,
+          registeredSlot: idP1 > 0 ? idP1 - 1 : null,
+          slotConflict: occupant !== ZERO_ADDR && !same(occupant, a) ? occupant : null,
+          blacklisted: decBig(blHex) !== 0n,
+        };
+      } else {
+        const [blHex, apprHex] = await Promise.all([
+          ethCall(ex, SEL.ownPoolBlacklist + padAddr(a)),
+          ethCall(ex, SEL.approvedPools + padAddr(a)),
+        ]);
+        poolState[a] = {
+          approved: decBig(apprHex) !== 0n,
+          registeredSlot: null,
+          slotConflict: null,
+          blacklisted: decBig(blHex) !== 0n,
+        };
+      }
+    }));
   }
   const afterCid = BigInt(await rpc("eth_chainId"));
   const afterAccts = await rpc("eth_accounts");
@@ -472,6 +516,9 @@ async function refreshActive(switchNet = false) {
     render();
     return;
   }
+  const liveTrackedCount = (trackedHex && trackedHex !== "0x" && trackedHex.length >= 66)
+    ? Number(decBig(trackedHex))
+    : null;
   live[ch.key] = {
     balWei: decBig(balHex),
     owner: decAddr(ownerHex),
@@ -479,6 +526,7 @@ async function refreshActive(switchNet = false) {
     treasury: decAddr(treasHex),
     paused: decBig(pausedHex) !== 0n,
     hotExecutor: hotHex ? decAddr(hotHex) : null,
+    liveTrackedCount,
     hasCreate2: !!(c2Code && c2Code !== "0x" && c2Code.length > 2),
     mcDeployed,
     mcCodeLen: mcDeployed ? (mcCode.length - 2) / 2 : 0,
@@ -490,7 +538,7 @@ async function refreshActive(switchNet = false) {
   };
   $("wallet").className = "mono ok";
   $("wallet").textContent = `${CFG.treasury} · ${fmtEth(live[ch.key].balWei)} ${ch.nativeSym} (${ch.name})`;
-  logLine(`[${ch.name}] Refreshed: mc=${mcDeployed ? (live[ch.key].mcHashOk && live[ch.key].mcCtrlOk ? "VERIFIED" : "MISMATCH") : "not-deployed"}, owner=${live[ch.key].owner}, pending=${live[ch.key].pendingOwner}`);
+  logLine(`[${ch.name}] Refreshed (${ch.pools.length} pools): mc=${mcDeployed ? (live[ch.key].mcHashOk && live[ch.key].mcCtrlOk ? "VERIFIED" : "MISMATCH") : "not-deployed"}, owner=${live[ch.key].owner}, pending=${live[ch.key].pendingOwner}`);
   render();
 }
 
@@ -544,6 +592,38 @@ function pendingSelectedPools(ch) {
   });
 }
 
+function tokenBudget(ch) {
+  const st = live[ch.key];
+  const sel = selected[ch.key];
+  const pendingNew = new Set();
+  const approvedNew = new Set();
+  for (const p of ch.pools) {
+    const a = p.address.toLowerCase();
+    const ps = st ? st.poolState[a] : null;
+    const toks = p.newTokens || [];
+    if (ps && ps.approved) {
+      for (const s of toks) approvedNew.add(s);
+      continue;
+    }
+    if (sel.has(a) && (!ps || (!ps.blacklisted && !ps.slotConflict))) {
+      for (const s of toks) pendingNew.add(s);
+    }
+  }
+  const base = (st && st.liveTrackedCount !== null) ? st.liveTrackedCount : ch.trackedBase;
+  const total = base + pendingNew.size;
+  const unionApprovedAndPending = new Set([...approvedNew, ...pendingNew]);
+  const worstCase = Math.max(total, ch.trackedBase + unionApprovedAndPending.size);
+  return {
+    base,
+    newSyms: [...pendingNew],
+    newCount: pendingNew.size,
+    total,
+    worstCase,
+    cap: ch.tokenCap,
+    overCap: total > ch.tokenCap || worstCase > ch.tokenCap,
+  };
+}
+
 async function runLocked(fn) {
   if (busy) return;
   busy = true;
@@ -563,7 +643,8 @@ async function doStep1() {
   await guard(ch);
   await refreshActive(false);
   const st = live[ch.key];
-  check(st && same(st.treasury, CFG.treasury), "Executor TREASURY() mismatch");
+  check(st, "Chain state discarded after network or account change; retry.");
+  check(same(st.treasury, CFG.treasury), "Executor TREASURY() mismatch");
   check(st.hasCreate2, `Deterministic CREATE2 deployer ${CFG.create2Deployer} missing on ${ch.name}`);
   if (st.mcDeployed) {
     check(st.mcHashOk && st.mcCtrlOk, "Existing contract at OwnerMulticall address failed hash/controller check");
@@ -574,7 +655,9 @@ async function doStep1() {
   check(same(sim, CFG.multicall.address), `CREATE2 simulation returned ${sim}, expected ${CFG.multicall.address}`);
   await sendChecked(ch, { to: CFG.create2Deployer, data: CFG.multicall.create2Calldata, value: "0x0" }, "Deploy OwnerMulticall");
   await refreshActive(false);
-  check(live[ch.key].mcHashOk && live[ch.key].mcCtrlOk, "Post-deploy verification failed: runtime hash or CONTROLLER() mismatch");
+  const stAfter = live[ch.key];
+  check(stAfter, "Chain state discarded after deploy; click Refresh State to verify.");
+  check(stAfter.mcHashOk && stAfter.mcCtrlOk, "Post-deploy verification failed: runtime hash or CONTROLLER() mismatch");
   logLine(`[${ch.name}] Verified OwnerMulticall runtime hash and CONTROLLER().`, "ok");
 }
 
@@ -615,6 +698,8 @@ async function doStep3() {
   if (isPending && ch.execKind === "v2") {
     check(st.hotExecutor && !same(st.hotExecutor, CFG.treasury), "Refused: Base hotExecutor equals treasury EOA");
   }
+  const tb = tokenBudget(ch);
+  check(!tb.overCap, `Blocked: selected pools require ${tb.worstCase} tracked tokens (cap ${tb.cap}). Deselect pools or tiers first.`);
   const pools = pendingSelectedPools(ch);
   const calls = [];
   if (isPending) calls.push({ target: ch.executor, value: 0n, data: SEL.acceptOwnership });
@@ -676,7 +761,7 @@ function render() {
   for (const ch of CFG.chains) {
     const b = document.createElement("button");
     b.className = "tab" + (ch.key === activeKey ? " active" : "");
-    b.textContent = `${ch.name} (${ch.chainId})`;
+    b.textContent = `${ch.name} (${ch.chainId}) · ${ch.pools.length}`;
     b.disabled = busy;
     b.onclick = () => {
       activeKey = ch.key;
@@ -688,6 +773,12 @@ function render() {
 
   const ch = getChain();
   const st = live[ch.key];
+  const tb = tokenBudget(ch);
+  const pendPools = pendingSelectedPools(ch);
+  const nA = ch.pools.filter(p => p.tier === "A").length;
+  const nB = ch.pools.filter(p => p.tier === "B").length;
+  const nC = ch.pools.filter(p => p.tier === "C").length;
+
   $("chain-title").textContent = `${ch.name} · Executor (${ch.execKind.toUpperCase()})`;
   $("chain-banner").textContent = ch.banner;
 
@@ -695,10 +786,19 @@ function render() {
   kv.textContent = "";
   kvAdd(kv, "Executor", ch.executor, ch.explorerAddr + ch.executor);
   kvAdd(kv, "OwnerMulticall (CREATE2)", CFG.multicall.address, ch.explorerAddr + CFG.multicall.address);
-  kvAdd(kv, "Tracked token headroom", ch.tokenCapNote);
+  const headroomStr = `${tb.base} + ${tb.newCount} = ${tb.total} / ${tb.cap}` +
+    (tb.worstCase > tb.total ? ` (worst-case incl. approved-unheld: ${tb.worstCase} / ${tb.cap})` : "") +
+    (ch.slotNote ? ` · ${ch.slotNote}` : "") +
+    ` · baseline: ${ch.trackedLabel}`;
+  kvAdd(kv, "Tracked token headroom", headroomStr, null, tb.overCap ? "err" : (tb.worstCase * 5 >= tb.cap * 4 ? "warn" : "ok"));
+
   if (!st) {
     setPill($("chain-badge"), connectedAcct ? `Switch to ${ch.name} (click tab or Refresh)` : "Not connected", "muted");
-    setPill($("st1"), "—", "muted"); setPill($("st2"), "—", "muted"); setPill($("st3"), "—", "muted");
+    setPill($("st1"), "—", "muted"); setPill($("st2"), "—", "muted");
+    setPill($("st3"), tb.overCap ? "OVER CAP" : "—", tb.overCap ? "err" : "muted");
+    $("step3-desc").textContent = tb.overCap
+      ? `Blocked: selected pools require ${tb.worstCase} tracked tokens (cap ${tb.cap}). Deselect pools or tiers.`
+      : `Executes one atomic OwnerMulticall.exec(calls) for ${pendPools.length} selected pool${pendPools.length === 1 ? "" : "s"}, simulated via eth_call first.`;
     $("btn-step1").disabled = true; $("btn-step2").disabled = true; $("btn-step3").disabled = true;
     $("btn-rb1").disabled = true; $("btn-rb2").disabled = true;
   } else {
@@ -711,44 +811,129 @@ function render() {
     kvAdd(kv, "pendingOwner()", st.pendingOwner, st.pendingOwner !== ZERO_ADDR ? ch.explorerAddr + st.pendingOwner : null, isPending ? "warn" : "");
     kvAdd(kv, "TREASURY()", st.treasury + (treasOk ? " (MATCH)" : " (MISMATCH!)"), null, treasOk ? "ok" : "err");
     if (ch.execKind === "v2") kvAdd(kv, "hotExecutor()", st.hotExecutor + (hotOk ? " (distinct from EOA)" : " (EQUALS EOA!)"), null, hotOk ? "ok" : "err");
+    if (ch.execKind === "v2" && st.liveTrackedCount !== null) kvAdd(kv, "trackedTokenCount()", `${st.liveTrackedCount} / ${ch.tokenCap} (live on-chain)`, null, st.liveTrackedCount <= ch.tokenCap ? "ok" : "err");
     kvAdd(kv, "paused()", String(st.paused), null, st.paused ? "warn" : "ok");
     kvAdd(kv, "OwnerMulticall status", st.mcDeployed ? `${st.mcCodeLen} B · hash=${st.mcHashOk ? "MATCH" : "MISMATCH"} · controller=${st.mcCtrlOk ? "MATCH" : "MISMATCH"}` : "Not deployed yet", null, mcOk ? "ok" : (st.mcDeployed ? "err" : "warn"));
 
     setPill($("chain-badge"), treasOk && hotOk ? (isOwner ? "Ready · 1-sig batch mode" : "Setup needed (2 one-time steps)") : "SAFETY MISMATCH", treasOk && hotOk ? (isOwner ? "ok" : "warn") : "err");
     setPill($("st1"), mcOk ? "DONE" : (st.mcDeployed ? "MISMATCH" : "PENDING"), mcOk ? "ok" : (st.mcDeployed ? "err" : "warn"));
     setPill($("st2"), isOwner ? "DONE" : (isPending ? "PENDING ACCEPT" : "PENDING"), isOwner ? "ok" : "warn");
-    const pendPools = pendingSelectedPools(ch);
     const totalCalls = (isPending ? 1 : 0) + pendPools.length;
-    setPill($("st3"), (isOwner || isPending) ? (totalCalls ? `${totalCalls} CALLS` : "ALL DONE") : "WAIT STEP 2", (isOwner || isPending) ? (totalCalls ? "warn" : "ok") : "muted");
-    $("step3-desc").textContent = isPending
-      ? `One atomic tx: acceptOwnership() + ${pendPools.length} pool approval${pendPools.length === 1 ? "" : "s"} (${totalCalls} calls total). Simulated via eth_call before prompting.`
-      : `One atomic tx: ${pendPools.length} pool approval${pendPools.length === 1 ? "" : "s"} (already-approved pools skipped). Simulated via eth_call before prompting.`;
+    if (tb.overCap) {
+      setPill($("st3"), "OVER CAP", "err");
+      $("step3-desc").textContent = `Blocked: selected pools require ${tb.worstCase} tracked tokens (cap ${tb.cap}). Deselect pools or tiers to proceed.`;
+    } else {
+      setPill($("st3"), (isOwner || isPending) ? (totalCalls ? `${totalCalls} CALLS` : "ALL DONE") : "WAIT STEP 2", (isOwner || isPending) ? (totalCalls ? "warn" : "ok") : "muted");
+      $("step3-desc").textContent = isPending
+        ? `One atomic tx: acceptOwnership() + ${pendPools.length} pool approval${pendPools.length === 1 ? "" : "s"} (${totalCalls} calls total). Simulated via eth_call before prompting.`
+        : `One atomic tx: ${pendPools.length} pool approval${pendPools.length === 1 ? "" : "s"} (already-approved pools skipped). Simulated via eth_call before prompting.`;
+    }
     $("btn-step1").disabled = busy || mcOk || !st.hasCreate2 || !treasOk || st.mcDeployed;
     $("btn-step2").disabled = busy || !mcOk || isOwner || isPending || !same(st.owner, CFG.treasury) || !treasOk || !hotOk;
-    $("btn-step3").disabled = busy || !mcOk || !(isOwner || isPending) || totalCalls === 0 || !treasOk || !hotOk;
+    $("btn-step3").disabled = busy || !mcOk || !(isOwner || isPending) || totalCalls === 0 || !treasOk || !hotOk || tb.overCap;
     $("btn-rb1").disabled = busy || !mcOk || !isOwner || same(st.pendingOwner, CFG.treasury);
     $("btn-rb2").disabled = busy || !same(st.pendingOwner, CFG.treasury);
   }
 
-  const pendCount = pendingSelectedPools(ch).length;
-  $("sel-count").textContent = String(pendCount);
+  for (const id of ["btn-sel-def", "btn-sel-a", "btn-sel-ab", "btn-sel-all", "btn-sel-none"]) {
+    $(id).disabled = busy;
+  }
+
+  const curView = viewTier[ch.key];
+  const visiblePools = curView === "ALL" ? ch.pools : ch.pools.filter(p => p.tier === curView);
+  $("sel-count").textContent = String(pendPools.length);
+  $("view-note").textContent = curView === "ALL" ? "" : ` · showing ${visiblePools.length} of ${ch.pools.length}`;
+  $("tier-summary").textContent = `Tier A: ${nA} · Tier B: ${nB} · Tier C: ${nC}`;
+
+  const vf = $("view-filters");
+  vf.textContent = "";
+  const fltLbl = document.createElement("span");
+  fltLbl.className = "grp-lbl";
+  fltLbl.textContent = "Show:";
+  vf.appendChild(fltLbl);
+  const opts = [
+    ["ALL", `All (${ch.pools.length})`, false],
+    ["A", `Tier A (${nA})`, nA === 0],
+    ["B", `Tier B (${nB})`, nB === 0],
+    ["C", `Tier C (${nC})`, nC === 0],
+  ];
+  for (const [code, label, empty] of opts) {
+    const b = document.createElement("button");
+    b.className = "flt" + (curView === code ? " active" : "");
+    b.textContent = label;
+    b.disabled = empty;
+    b.onclick = () => { viewTier[ch.key] = code; render(); };
+    vf.appendChild(b);
+  }
+
+  const meter = $("token-meter");
+  meter.className = "meter" + (tb.overCap ? " over" : "");
+  $("token-formula").textContent = `${tb.base} current + ${tb.newCount} selected new = ${tb.total} / ${tb.cap}` +
+    (tb.worstCase > tb.total ? ` (worst-case: ${tb.worstCase} / ${tb.cap})` : "");
+  if (tb.overCap) {
+    setPill($("token-pill"), `OVER CAP (${tb.worstCase}/${tb.cap}) · STEP 3 BLOCKED`, "err");
+  } else if (tb.worstCase * 5 >= tb.cap * 4) {
+    setPill($("token-pill"), `${tb.cap - tb.worstCase} SLOTS LEFT`, "warn");
+  } else {
+    setPill($("token-pill"), `${tb.cap - tb.worstCase} FREE OF ${tb.cap}`, "ok");
+  }
+  $("token-list").textContent = tb.newSyms.length
+    ? `New tokens in pending batch (${tb.newSyms.length}): ${tb.newSyms.join(", ")}`
+    : "No new tokens in pending batch — uses currently tracked vault tokens only.";
+
+  const pendTierC = pendPools.filter(p => p.tier === "C");
+  const warnBox = $("tierc-warn");
+  if (pendTierC.length > 0) {
+    warnBox.className = "banner warn-box";
+    warnBox.textContent = `Tier C opt-in selected (${pendTierC.length} pool${pendTierC.length === 1 ? "" : "s"}): tokenized equities / ETFs carry external compliance or issuer controls. Approving grants callback permission only; a separate executor / vault is recommended before funding these assets.`;
+  } else {
+    warnBox.className = "banner warn-box hidden";
+    warnBox.textContent = "";
+  }
 
   const tbody = $("pool-rows");
   tbody.textContent = "";
-  for (const p of ch.pools) {
+  for (const p of visiblePools) {
     const a = p.address.toLowerCase();
     const ps = st ? st.poolState[a] : null;
     const tr = document.createElement("tr");
+
     const tdCb = document.createElement("td");
     const cb = document.createElement("input");
     cb.type = "checkbox";
-    cb.checked = selected[ch.key].has(a);
+    if (ps && ps.approved) cb.checked = true;
+    else if (ps && (ps.blacklisted || ps.slotConflict)) cb.checked = false;
+    else cb.checked = selected[ch.key].has(a);
     cb.disabled = busy || !!(ps && (ps.approved || ps.blacklisted || ps.slotConflict));
     cb.onchange = () => { if (cb.checked) selected[ch.key].add(a); else selected[ch.key].delete(a); render(); };
     tdCb.appendChild(cb); tr.appendChild(tdCb);
 
-    const cells = [ch.execKind === "v2" ? `slot ${p.slot}` : `#${p.id}`, p.venue, p.pair, p.feeBp, p.depth, p.vol];
-    for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }
+    const tdId = document.createElement("td");
+    tdId.className = "num mono";
+    tdId.textContent = ch.execKind === "v2" ? `slot ${p.slot}` : `#${p.id}`;
+    tr.appendChild(tdId);
+
+    const tdTier = document.createElement("td");
+    const tPill = document.createElement("span");
+    setPill(tPill, p.badge, "tier-" + p.badgeKind);
+    tdTier.appendChild(tPill);
+    tr.appendChild(tdTier);
+
+    const tdVenue = document.createElement("td"); tdVenue.className = "mono"; tdVenue.textContent = p.venue; tr.appendChild(tdVenue);
+    const tdPair = document.createElement("td"); tdPair.textContent = p.pair; tr.appendChild(tdPair);
+
+    const tdNew = document.createElement("td");
+    tdNew.className = "mono";
+    tdNew.style.color = p.newTokens.length ? "var(--fg)" : "var(--muted)";
+    tdNew.textContent = p.newTokens.length ? p.newTokens.map(s => "+" + s).join(", ") : "—";
+    tr.appendChild(tdNew);
+
+    for (const val of [p.feeBp, p.depth, p.vol]) {
+      const td = document.createElement("td");
+      td.className = "num";
+      td.textContent = val;
+      tr.appendChild(td);
+    }
 
     const tdSt = document.createElement("td");
     const pill = document.createElement("span");
@@ -778,6 +963,8 @@ $("btn-step3").onclick = () => runLocked(doStep3);
 $("btn-rb1").onclick = () => runLocked(doRollback1);
 $("btn-rb2").onclick = () => runLocked(doRollback2);
 $("btn-sel-def").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(ch.pools.filter(p => p.defaultOn).map(p => p.address.toLowerCase())); render(); };
+$("btn-sel-a").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(ch.pools.filter(p => p.tier === "A").map(p => p.address.toLowerCase())); render(); };
+$("btn-sel-ab").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(ch.pools.filter(p => p.tier === "A" || p.tier === "B").map(p => p.address.toLowerCase())); render(); };
 $("btn-sel-all").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(ch.pools.map(p => p.address.toLowerCase())); render(); };
 $("btn-sel-none").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(); render(); };
 $("btn-copy-log").onclick = () => navigator.clipboard?.writeText($("log").innerText);
