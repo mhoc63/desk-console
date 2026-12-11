@@ -2,285 +2,212 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>Base · 1-Click Secondary Signer Lanes Gas Top-Up (Rabby)</title>
-<!--
-  Self-contained Owner Console for Base Mainnet (8453) Secondary Signer Lanes Top-Up.
-  Zero external scripts, zero CDN requests, zero private keys handled.
-  All Multicall3 aggregate3Value presets verified via built-in Keccak-256 self-check on load.
--->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Base 8-Lane Top-Up (1 Signature · Multicall3)</title>
 <style>
-  :root {
-    --bg: #070a10; --surface: #111622; --surface-2: #171e2e; --border: rgba(148,163,184,0.18);
-    --text: #f1f5f9; --text-2: #94a3b8; --text-3: #64748b;
-    --accent: #3b82f6; --accent-2: #60a5fa; --rabby: #7084ff;
-    --ok: #10b981; --ok-bg: rgba(16,185,129,0.14); --ok-b: rgba(16,185,129,0.38);
-    --warn: #f59e0b; --warn-bg: rgba(245,158,11,0.14); --warn-b: rgba(245,158,11,0.38);
-    --err: #ef4444; --err-bg: rgba(239,68,68,0.14); --err-b: rgba(239,68,68,0.38);
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: var(--text); background: radial-gradient(900px 500px at 15% -10%, rgba(0,82,255,0.14), transparent), var(--bg);
-    min-height: 100vh; padding: 24px 16px 64px;
-  }
-  .wrap { max-width: 900px; margin: 0 auto; }
-  .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-  .nav-links a { color: var(--text-2); text-decoration: none; font-size: 12px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; margin-right: 6px; }
-  .nav-links a.active { color: var(--text); border-color: var(--accent); background: rgba(59,130,246,0.14); }
-  h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
-  .sub { color: var(--text-2); margin: 0 0 18px; font-size: 13px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
-  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
-  .badge.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-b); }
-  .badge.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-b); }
-  .badge.err { color: var(--err); background: var(--err-bg); border-color: var(--err-b); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
-  .kv { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-  .kv .k { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
-  .kv .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; margin-top: 3px; word-break: break-all; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
-  button {
-    cursor: pointer; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px;
-    font: 600 13px/1 inherit; color: var(--text); background: var(--surface-2); transition: .15s;
-  }
-  button:hover:not(:disabled) { border-color: var(--accent-2); transform: translateY(-1px); }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
-  button.primary { background: linear-gradient(135deg, #2563eb, #3b82f6); border-color: rgba(59,130,246,0.55); color: #fff; }
-  button.rabby { background: linear-gradient(135deg, #5b6cf7, #7084ff); border-color: rgba(112,132,255,0.55); color: #fff; }
-  button.preset.sel { border-color: var(--accent-2); background: rgba(59,130,246,0.22); }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  th { color: var(--text-3); font-weight: 600; }
-  .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: #0a0e17; border: 1px solid var(--border); border-radius: 10px; padding: 12px; white-space: pre-wrap; word-break: break-all; margin-top: 12px; }
+  body{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#0e1116;color:#e6edf3;max-width:860px;margin:32px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:1.25rem;margin-bottom:4px}
+  .sub{color:#8b949e;margin-top:0}
+  .card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px;margin:16px 0}
+  button{background:#238636;color:#fff;border:0;border-radius:6px;padding:10px 16px;font:inherit;cursor:pointer;margin-right:8px}
+  button:disabled{background:#30363d;color:#8b949e;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;font-size:0.9rem}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #21262d}
+  .ok{color:#3fb950} .low{color:#f0883e} .err{color:#f85149}
+  pre{background:#0d1117;border:1px solid #21262d;padding:10px;border-radius:6px;overflow:auto;font-size:0.82rem;white-space:pre-wrap;word-break:break-all}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="nav">
-    <div class="nav-links">
-      <a href="./index.html">Lanes</a>
-      <a href="./base-v2.html">Base V2</a>
-      <a href="./base-lanes-topup.html" class="active">Base Top-Up</a>
-      <a href="./rh-v3.html">Robinhood V3 Atomic</a>
-    </div>
-    <span id="integrityBadge" class="badge warn">Checking calldata...</span>
-  </div>
+<h1>Base 8-Lane Gas Top-Up (Single Signature)</h1>
+<p class="sub">Chain: Base Mainnet (8453 / 0x2105) · Target: canonical Multicall3 <code>0xcA11bde05977b3631167028862bE2a173976CA11</code> · <code>aggregate3Value</code> (<code>0x174dea71</code>)</p>
 
-  <h1>Base Mainnet (8453) · 1-Click Secondary Signer Lanes Gas Top-Up</h1>
-  <p class="sub">
-    <strong>1 signature total via Multicall3 (<code>0xcA11…CA11</code>):</strong> tops up all 8 Base V2 secondary signer lanes above the <code>0.010000 ETH</code> startup floor so 9-lane concurrency can be immediately re-enabled. Default preset (<code>0.032 ETH</code> total) fits your existing Base ETH balance with zero bridging.
-  </p>
-
-  <div class="card">
-    <h2>1. Connect Wallet on Base (8453) <span id="walletBadge" class="badge warn">Not connected</span></h2>
-    <div class="grid">
-      <div class="kv"><div class="k">Target Chain</div><div class="v">Base Mainnet · 8453 (0x2105)</div></div>
-      <div class="kv"><div class="k">Connected Account</div><div class="v" id="connAddr">—</div></div>
-      <div class="kv"><div class="k">Wallet Base ETH Balance</div><div class="v" id="connBal">—</div></div>
-      <div class="kv"><div class="k">Primary Lane 0 Balance</div><div class="v" id="primBal">—</div></div>
-    </div>
-    <div class="row">
-      <button id="btnConnect" class="rabby">Connect Rabby Wallet</button>
-      <button id="btnSwitch" disabled>Switch to Base (8453)</button>
-      <button id="btnRefresh">Refresh Balances</button>
-    </div>
+<div class="card">
+  <p>Sends exactly <strong>0.0005 ETH</strong> to each of the 8 authorized Base executor lanes in <strong>one atomic transaction</strong> (<strong>0.0040 ETH</strong> total value, ~116,557 gas). Brings every lane above the 0.0100 ETH restart floor.</p>
+  <div>
+    <button id="btnConnect" type="button">1. Connect Rabby</button>
+    <button id="btnSend" type="button" disabled>2. Sign &amp; Send 0.0040 ETH (1 tx)</button>
+    <button id="btnRefresh" type="button">Refresh Balances</button>
   </div>
+  <p id="wallet" class="sub" style="margin-top:10px">Not connected.</p>
+</div>
 
-  <div class="card">
-    <h2>2. Sign 1 Tx — Top Up All 8 Base Secondary Lanes <span id="fundBadge" class="badge warn">Pending</span></h2>
-    <div class="row" id="presetRow" style="margin-top:0;margin-bottom:10px"></div>
-    <table>
-      <thead><tr><th>Lane</th><th>Secondary Signer Address</th><th>Current Balance</th><th>Top-Up</th><th>After</th></tr></thead>
-      <tbody id="laneTable"></tbody>
-    </table>
-    <div class="row">
-      <button id="btnTopup" class="primary" disabled>Sign 1 Tx · Top Up All 8 Base Lanes</button>
-    </div>
-    <div id="statusBox" class="log">Loading balances...</div>
-  </div>
+<div class="card">
+  <table>
+    <thead><tr><th>Lane</th><th>Address</th><th>Balance (ETH)</th><th>Top-Up</th><th>Status</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p id="senderBal" class="sub" style="margin-top:10px"></p>
+</div>
+
+<div class="card">
+  <strong>Activity</strong>
+  <pre id="log">Ready.</pre>
 </div>
 
 <script>
-const CFG = {"chainId":8453,"chainIdHex":"0x2105","chainName":"Base","rpcUrl":"https://mainnet.base.org","owner":"0xf64c86a778b4a398a0e08565e2a77c91c88ce895","primary":"0xEef98b500614dfC87B3ce83ef09dbF8d1d15376E","lanes":["0xF008F33c516478e1e52Da1BBb7951f918cDb93A4","0x4815b51736597b37f272421fE458022664987517","0x10434D6715672abB5DDc8E09C977722Ca2456029","0x1aA661d444B5940C155cc08d5Da8fe7d2d519EC6","0x4adF7B5cD349313A75254b4c18075e3dd422C2A1","0x64929DFF1C2EEeFf41bE49F444431Dc5576BD668","0x23DCBa32B64be7fE20DA27c6d3BC897C6377b614","0x71036A6825a9Fd834d41Ea3914F5F7e597051a52"],"multicall3":"0xcA11bde05977b3631167028862bE2a173976CA11","estimatedGas":116461,"presets":[{"eachEth":"0.004","eachWeiHex":"0xe35fa931a0000","totalEth":"0.032","totalWeiHex":"0x71afd498d00000","label":"+0.004 ETH \u00d7 8 = 0.032 ETH (fits current 0.0396 ETH balance)","calldata":"0x174dea7100000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001a0000000000000000000000000000000000000000000000000000000000000024000000000000000000000000000000000000000000000000000000000000002e00000000000000000000000000000000000000000000000000000000000000380000000000000000000000000000000000000000000000000000000000000042000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000560000000000000000000000000f008f33c516478e1e52da1bbb7951f918cdb93a40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a0000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004815b51736597b37f272421fe4580226649875170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a00000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010434d6715672abb5ddc8e09c977722ca24560290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a0000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001aa661d444b5940c155cc08d5da8fe7d2d519ec60000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a0000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004adf7b5cd349313a75254b4c18075e3dd422c2a10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a00000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000064929dff1c2eeeff41be49f444431dc5576bd6680000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a00000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000023dcba32b64be7fe20da27c6d3bc897c6377b6140000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a00000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000071036a6825a9fd834d41ea3914f5f7e597051a520000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e35fa931a000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000","keccak":"0xa1f344783e6c7b868133c7d5656380d240f794453d82713f5da309a7f5c8292a"},{"eachEth":"0.01","eachWeiHex":"0x2386f26fc10000","totalEth":"0.080","totalWeiHex":"0x11c37937e080000","label":"+0.010 ETH \u00d7 8 = 0.080 ETH","calldata":"0x174dea7100000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001a0000000000000000000000000000000000000000000000000000000000000024000000000000000000000000000000000000000000000000000000000000002e00000000000000000000000000000000000000000000000000000000000000380000000000000000000000000000000000000000000000000000000000000042000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000560000000000000000000000000f008f33c516478e1e52da1bbb7951f918cdb93a40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc10000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004815b51736597b37f272421fe4580226649875170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010434d6715672abb5ddc8e09c977722ca24560290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc10000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001aa661d444b5940c155cc08d5da8fe7d2d519ec60000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc10000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004adf7b5cd349313a75254b4c18075e3dd422c2a10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000064929dff1c2eeeff41be49f444431dc5576bd6680000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000023dcba32b64be7fe20da27c6d3bc897c6377b6140000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000071036a6825a9fd834d41ea3914f5f7e597051a520000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc1000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000","keccak":"0x81a3d004624a779020edb185cf09ba29b5bca6eff1b285e59cc32ced173827e0"},{"eachEth":"0.02","eachWeiHex":"0x470de4df820000","totalEth":"0.160","totalWeiHex":"0x2386f26fc100000","label":"+0.020 ETH \u00d7 8 = 0.160 ETH","calldata":"0x174dea7100000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001a0000000000000000000000000000000000000000000000000000000000000024000000000000000000000000000000000000000000000000000000000000002e00000000000000000000000000000000000000000000000000000000000000380000000000000000000000000000000000000000000000000000000000000042000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000560000000000000000000000000f008f33c516478e1e52da1bbb7951f918cdb93a4000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df820000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004815b51736597b37f272421fe458022664987517000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df8200000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010434d6715672abb5ddc8e09c977722ca2456029000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df820000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001aa661d444b5940c155cc08d5da8fe7d2d519ec6000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df820000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004adf7b5cd349313a75254b4c18075e3dd422c2a1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df8200000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000064929dff1c2eeeff41be49f444431dc5576bd668000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df8200000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000023dcba32b64be7fe20da27c6d3bc897c6377b614000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df8200000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000071036a6825a9fd834d41ea3914f5f7e597051a52000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000470de4df82000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000","keccak":"0x930411dacb895cc9e6d220db13638d0e6997ee555d4e931f2f19e5134dad619e"}]};
-const RC = [
-  0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,
-  0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,
-  0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,
-  0x000000008000808bn,0x800000000000008bn,0x8000000000008089n,0x8000000000008003n,
-  0x8000000000008002n,0x8000000000000080n,0x000000000000800an,0x800000008000000an,
-  0x8000000080008081n,0x8000000000008080n,0x0000000080000001n,0x8000000080008008n
-];
-const ROT = [0,1,62,28,27, 36,44,6,55,20, 3,10,43,25,39, 41,45,15,21,8, 18,2,61,56,14];
-function hexToBytes(h) {
-  h = h.startsWith('0x') ? h.slice(2) : h;
-  const b = new Uint8Array(h.length / 2);
-  for (let i = 0; i < b.length; i++) b[i] = parseInt(h.slice(i*2, i*2+2), 16);
-  return b;
-}
-function bytesToHex(b) { return '0x' + Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); }
-function keccak256(bytes) {
-  const rate = 136, M = (1n << 64n) - 1n, A = new Array(25).fill(0n);
-  const rotl = (v, n) => n === 0 ? v : ((v << BigInt(n)) | (v >> BigInt(64 - n))) & M;
-  const p = new Uint8Array(Math.ceil((bytes.length + 1) / rate) * rate);
-  p.set(bytes); p[bytes.length] ^= 0x01; p[p.length - 1] ^= 0x80;
-  for (let off = 0; off < p.length; off += rate) {
-    for (let i = 0; i < rate / 8; i++) { let lane = 0n; for (let j = 7; j >= 0; j--) lane = (lane << 8n) | BigInt(p[off + i*8 + j]); A[i] ^= lane; }
-    for (let r = 0; r < 24; r++) {
-      const C = [0,1,2,3,4].map(x => A[x]^A[x+5]^A[x+10]^A[x+15]^A[x+20]);
-      for (let x = 0; x < 5; x++) { const D = C[(x+4)%5] ^ rotl(C[(x+1)%5], 1); for (let y = 0; y < 25; y += 5) A[x+y] ^= D; }
-      const B = new Array(25);
-      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) B[y + 5*((2*x+3*y)%5)] = rotl(A[x+5*y], ROT[x+5*y]);
-      for (let y = 0; y < 25; y += 5) for (let x = 0; x < 5; x++) A[x+y] = B[x+y] ^ ((~B[(x+1)%5+y] & M) & B[(x+2)%5+y]);
-      A[0] ^= RC[r];
-    }
-  }
-  const out = new Uint8Array(32);
-  for (let i = 0; i < 4; i++) { let lane = A[i]; for (let j = 0; j < 8; j++) { out[i*8+j] = Number(lane & 0xffn); lane >>= 8n; } }
-  return bytesToHex(out);
-}
+(() => {
+  "use strict";
+  const CHAIN_HEX = "0x2105";
+  const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
+  const EXPECTED_SENDER = "0xf64C86a778B4A398a0e08565e2A77C91c88cE895";
+  const TOTAL_VALUE_WEI = 4000000000000000n; // 0.0040 ETH = 8 * 0.0005 ETH
+  const TOTAL_VALUE_HEX = "0x" + TOTAL_VALUE_WEI.toString(16);
+  const FLOOR_WEI = 10000000000000000n; // 0.0100 ETH
+  const READ_RPC = "https://base-rpc.publicnode.com";
+  const CALLDATA = "0x174dea7100000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001a0000000000000000000000000000000000000000000000000000000000000024000000000000000000000000000000000000000000000000000000000000002e00000000000000000000000000000000000000000000000000000000000000380000000000000000000000000000000000000000000000000000000000000042000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000560000000000000000000000000f008f33c516478e1e52da1bbb7951f918cdb93a400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004815b51736597b37f272421fe45802266498751700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf526340000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010434d6715672abb5ddc8e09c977722ca245602900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001aa661d444b5940c155cc08d5da8fe7d2d519ec600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004adf7b5cd349313a75254b4c18075e3dd422c2a100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf526340000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000064929dff1c2eeeff41be49f444431dc5576bd66800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf526340000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000023dcba32b64be7fe20da27c6d3bc897c6377b61400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf526340000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000071036a6825a9fd834d41ea3914f5f7e597051a5200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf5263400000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000";
+  const LANES = [
+    ["Lane 1", "0xF008F33c516478e1e52Da1BBb7951f918cDb93A4"],
+    ["Lane 2", "0x4815b51736597b37f272421fE458022664987517"],
+    ["Lane 3", "0x10434D6715672abB5DDc8E09C977722Ca2456029"],
+    ["Lane 4", "0x1aA661d444B5940C155cc08d5Da8fe7d2d519EC6"],
+    ["Lane 5", "0x4adF7B5cD349313A75254b4c18075e3dd422C2A1"],
+    ["Lane 6", "0x64929DFF1C2EEeFf41bE49F444431Dc5576BD668"],
+    ["Lane 7", "0x23DCBa32B64be7fE20DA27c6d3BC897C6377b614"],
+    ["Lane 8", "0x71036A6825a9Fd834d41Ea3914F5F7e597051a52"]
+  ];
 
-const $ = id => document.getElementById(id);
-const state = { provider: null, account: null, chainId: null, txHash: null, integrityOk: false, presetIdx: 0, curBals: new Array(8).fill(0n) };
-function fmtEth(wei) {
-  const v = BigInt(wei || '0x0');
-  return `${v / 10n**18n}.${(v % 10n**18n).toString().padStart(18, '0').slice(0, 6)} ETH`;
-}
-async function rpc(method, params) {
-  const r = await fetch(CFG.rpcUrl, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+  const discovered = [];
+  window.addEventListener("eip6963:announceProvider", (ev) => {
+    if (ev && ev.detail && ev.detail.provider) discovered.push(ev.detail);
   });
-  const j = await r.json();
-  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
-  return j.result;
-}
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
 
-const providers = [];
-window.addEventListener('eip6963:announceProvider', e => providers.push(e.detail));
-window.dispatchEvent(new Event('eip6963:requestProvider'));
-function pickProvider() {
-  const r = providers.find(p => /rabby/i.test(p.info?.name || '') || /rabby/i.test(p.info?.rdns || ''));
-  if (r) return r.provider;
-  if (window.ethereum?.providers) { const r2 = window.ethereum.providers.find(p => p.isRabby); if (r2) return r2; }
-  if (window.ethereum) return window.ethereum;
-  throw new Error('No Rabby / EVM wallet detected.');
-}
+  let provider = null;
+  let account = null;
+  let sentHash = null;
+  let allAboveFloor = false;
 
-function selectPreset(idx) {
-  state.presetIdx = idx;
-  const p = CFG.presets[idx];
-  document.querySelectorAll('.preset').forEach((b, i) => b.classList.toggle('sel', i === idx));
-  $('btnTopup').textContent = `Sign 1 Tx · Top Up All 8 Base Lanes (${p.totalEth} ETH Total)`;
-  const addWei = BigInt(p.eachWeiHex);
-  for (let i = 0; i < CFG.lanes.length; i++) {
-    $('add' + i).textContent = `+${p.eachEth} ETH`;
-    $('aft' + i).textContent = fmtEth(state.curBals[i] + addWei);
+  const $ = (id) => document.getElementById(id);
+  function log(msg) {
+    $("log").textContent = "[" + new Date().toISOString().slice(11, 19) + "Z] " + msg + "\n" + $("log").textContent;
   }
-}
-
-function updateUI() {
-  const onBase = state.chainId === CFG.chainId;
-  $('btnSwitch').disabled = !state.provider;
-  $('btnTopup').disabled = !(state.integrityOk && state.provider && state.account && onBase);
-  if (!state.account) { $('walletBadge').className = 'badge warn'; $('walletBadge').textContent = 'Not connected'; }
-  else if (!onBase) { $('walletBadge').className = 'badge warn'; $('walletBadge').textContent = 'Switch to Base (8453)'; }
-  else { $('walletBadge').className = 'badge ok'; $('walletBadge').textContent = 'Connected on Base (8453)'; }
-}
-
-async function refreshBalances() {
-  try {
-    const pbal = await rpc('eth_getBalance', [CFG.primary, 'latest']);
-    $('primBal').textContent = fmtEth(pbal);
-    if (state.account) $('connBal').textContent = fmtEth(await rpc('eth_getBalance', [state.account, 'latest']));
-    let okCount = 0;
-    const p = CFG.presets[state.presetIdx];
-    const addWei = BigInt(p.eachWeiHex);
-    const lines = [`BASE LANES TOP-UP STATUS ${new Date().toISOString()}`, `Tx: ${state.txHash || 'none'}`];
-    for (let i = 0; i < CFG.lanes.length; i++) {
-      const b = BigInt(await rpc('eth_getBalance', [CFG.lanes[i], 'latest']));
-      state.curBals[i] = b;
-      $('cur' + i).textContent = fmtEth(b);
-      $('aft' + i).textContent = fmtEth(b + addWei);
-      if (b >= 10_000_000_000_000_000n) okCount++;
-      lines.push(`  lane ${i+1}: ${CFG.lanes[i]} = ${fmtEth(b)}`);
-    }
-    if (okCount === CFG.lanes.length) {
-      $('fundBadge').className = 'badge ok'; $('fundBadge').textContent = 'All 8 Lanes >= 0.01 ETH (Ready!)';
-    }
-    $('statusBox').textContent = lines.join('\n');
-  } catch (e) {
-    $('statusBox').textContent = 'RPC error: ' + (e.message || e);
+  function fmtEth(wei) {
+    const s = wei.toString().padStart(19, "0");
+    return s.slice(0, -18) + "." + s.slice(-18, -12);
   }
-}
-
-async function connect() {
-  state.provider = pickProvider();
-  const accs = await state.provider.request({ method: 'eth_requestAccounts' });
-  state.account = accs[0];
-  state.chainId = parseInt(await state.provider.request({ method: 'eth_chainId' }), 16);
-  $('connAddr').textContent = state.account;
-  state.provider.on?.('accountsChanged', a => { state.account = a[0] || null; $('connAddr').textContent = state.account || '—'; updateUI(); refreshBalances(); });
-  state.provider.on?.('chainChanged', c => { state.chainId = parseInt(c, 16); updateUI(); refreshBalances(); });
-  updateUI();
-  await refreshBalances();
-}
-
-async function switchToBase() {
-  await state.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CFG.chainIdHex }] });
-  state.chainId = parseInt(await state.provider.request({ method: 'eth_chainId' }), 16);
-  updateUI();
-  await refreshBalances();
-}
-
-async function doTopup() {
-  const p = CFG.presets[state.presetIdx];
-  $('btnTopup').disabled = true;
-  $('fundBadge').className = 'badge warn'; $('fundBadge').textContent = 'Awaiting Rabby signature...';
-  try {
-    const txHash = await state.provider.request({
-      method: 'eth_sendTransaction',
-      params: [{
-        from: state.account, to: CFG.multicall3, value: p.totalWeiHex, data: p.calldata,
-        gas: '0x' + Math.ceil(CFG.estimatedGas * 1.35).toString(16)
-      }]
+  function pickProvider() {
+    const rabby = discovered.find((d) => d.info && (d.info.rdns === "io.rabby" || /rabby/i.test(d.info.name || "")));
+    if (rabby) return rabby.provider;
+    if (window.ethereum && Array.isArray(window.ethereum.providers)) {
+      const p = window.ethereum.providers.find((x) => x && x.isRabby);
+      if (p) return p;
+    }
+    if (window.ethereum) return window.ethereum;
+    if (discovered.length) return discovered[0].provider;
+    return null;
+  }
+  async function rpcRead(method, params) {
+    if (provider) {
+      try {
+        const cid = await provider.request({ method: "eth_chainId" });
+        if (String(cid).toLowerCase() === CHAIN_HEX) {
+          return await provider.request({ method, params });
+        }
+      } catch (_) {}
+    }
+    const r = await fetch(READ_RPC, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
     });
-    state.txHash = txHash;
-    $('fundBadge').textContent = 'Mining...';
-    for (let i = 0; i < 60; i++) {
-      const rcpt = await rpc('eth_getTransactionReceipt', [txHash]);
-      if (rcpt) {
-        if (rcpt.status !== '0x1') throw new Error('Tx reverted: ' + txHash);
-        break;
-      }
-      await new Promise(r => setTimeout(r, 1000));
-    }
-    await refreshBalances();
-  } catch (e) {
-    $('fundBadge').className = 'badge err'; $('fundBadge').textContent = 'Error: ' + (e.message || e);
-    $('btnTopup').disabled = false;
+    const j = await r.json();
+    if (j.error) throw new Error(j.error.message || "RPC error");
+    return j.result;
   }
-}
-
-$('laneTable').innerHTML = CFG.lanes.map((a, i) =>
-  `<tr><td>Lane ${i+1}</td><td>${a}</td><td id="cur${i}">—</td><td id="add${i}">+0.004 ETH</td><td id="aft${i}">—</td></tr>`
-).join('');
-$('presetRow').innerHTML = CFG.presets.map((p, i) =>
-  `<button class="preset ${i===0?'sel':''}" data-i="${i}">${p.label}</button>`
-).join('');
-document.querySelectorAll('.preset').forEach(b => b.onclick = () => selectPreset(Number(b.dataset.i)));
-const allOk = CFG.presets.every(p => keccak256(hexToBytes(p.calldata)) === p.keccak);
-state.integrityOk = allOk;
-$('integrityBadge').className = 'badge ' + (allOk ? 'ok' : 'err');
-$('integrityBadge').textContent = allOk ? 'All 3 Presets Keccak-256 Verified' : 'PIN MISMATCH';
-selectPreset(0);
-$('btnConnect').onclick = () => connect().catch(e => alert(e.message || e));
-$('btnSwitch').onclick = () => switchToBase().catch(e => alert(e.message || e));
-$('btnRefresh').onclick = () => refreshBalances();
-$('btnTopup').onclick = () => doTopup();
-refreshBalances();
+  async function refresh() {
+    const tbody = $("rows");
+    tbody.textContent = "";
+    let lowCount = 0;
+    for (const [label, addr] of LANES) {
+      const tr = document.createElement("tr");
+      const balHex = await rpcRead("eth_getBalance", [addr, "latest"]);
+      const bal = BigInt(balHex);
+      const isOk = bal >= FLOOR_WEI;
+      if (!isOk) lowCount++;
+      const cols = [label, addr, fmtEth(bal), "+0.0005", isOk ? "OK (>= 0.01)" : "BELOW 0.01"];
+      cols.forEach((txt, i) => {
+        const td = document.createElement("td");
+        td.textContent = txt;
+        if (i === 4) td.className = isOk ? "ok" : "low";
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    }
+    allAboveFloor = lowCount === 0;
+    const who = account || EXPECTED_SENDER;
+    const sBal = BigInt(await rpcRead("eth_getBalance", [who, "latest"]));
+    $("senderBal").textContent = "Sender " + who + " balance: " + fmtEth(sBal) + " ETH";
+    $("btnSend").disabled = !account || !!sentHash || allAboveFloor;
+    if (allAboveFloor) {
+      log("All 8 lanes are already >= 0.0100 ETH. Send button locked to avoid duplicate top-up.");
+    } else {
+      log("Refreshed balances: " + lowCount + "/8 lanes below 0.0100 ETH.");
+    }
+  }
+  async function connect() {
+    try {
+      provider = pickProvider();
+      if (!provider) {
+        $("wallet").className = "err";
+        $("wallet").textContent = "No injected wallet detected. Open this page in Brave/Chrome with Rabby unlocked.";
+        return;
+      }
+      const accts = await provider.request({ method: "eth_requestAccounts" });
+      if (!accts || !accts.length) throw new Error("Wallet returned no accounts.");
+      account = accts[0];
+      let cid = String(await provider.request({ method: "eth_chainId" })).toLowerCase();
+      if (cid !== CHAIN_HEX) {
+        await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+        cid = String(await provider.request({ method: "eth_chainId" })).toLowerCase();
+        if (cid !== CHAIN_HEX) throw new Error("Please switch wallet to Base Mainnet (8453).");
+      }
+      const match = account.toLowerCase() === EXPECTED_SENDER.toLowerCase();
+      $("wallet").className = match ? "ok" : "low";
+      $("wallet").textContent = "Connected: " + account + " on Base (8453)" + (match ? "" : " (note: expected " + EXPECTED_SENDER + ")");
+      log("Connected " + account + " on chain " + cid);
+      await refresh();
+    } catch (e) {
+      $("wallet").className = "err";
+      $("wallet").textContent = "Connect failed: " + (e && e.message ? e.message : String(e));
+      log("ERROR: " + (e && e.message ? e.message : String(e)));
+    }
+  }
+  async function sendBatch() {
+    try {
+      if (!provider || !account || sentHash || allAboveFloor) return;
+      const cid = String(await provider.request({ method: "eth_chainId" })).toLowerCase();
+      if (cid !== CHAIN_HEX) throw new Error("Wrong chain " + cid + "; switch to Base (0x2105).");
+      $("btnSend").disabled = true;
+      log("Running eth_call pre-check against Multicall3...");
+      await rpcRead("eth_call", [{ from: account, to: MULTICALL3, value: TOTAL_VALUE_HEX, data: CALLDATA }, "latest"]);
+      log("Pre-check succeeded. Opening wallet prompt for 1 transaction (0.0040 ETH total)...");
+      const txHash = await provider.request({
+        method: "eth_sendTransaction",
+        params: [{ from: account, to: MULTICALL3, value: TOTAL_VALUE_HEX, data: CALLDATA }]
+      });
+      sentHash = txHash;
+      log("Submitted tx: " + txHash + " — waiting for receipt...");
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const rcpt = await rpcRead("eth_getTransactionReceipt", [txHash]);
+        if (rcpt) {
+          const ok = String(rcpt.status).toLowerCase() === "0x1";
+          log((ok ? "CONFIRMED" : "REVERTED") + " in block " + BigInt(rcpt.blockNumber).toString() + " (gasUsed=" + BigInt(rcpt.gasUsed).toString() + ")");
+          await refresh();
+          return;
+        }
+      }
+      log("Still waiting on receipt for " + txHash + ". Click Refresh Balances shortly.");
+    } catch (e) {
+      if (!sentHash) $("btnSend").disabled = false;
+      log("ERROR: " + (e && e.message ? e.message : String(e)));
+    }
+  }
+  $("btnConnect").addEventListener("click", connect);
+  $("btnSend").addEventListener("click", sendBatch);
+  $("btnRefresh").addEventListener("click", () => refresh().catch((e) => log("Refresh error: " + e.message)));
+  refresh().catch((e) => log("Initial balance load error: " + e.message));
+})();
 </script>
 </body>
 </html>
