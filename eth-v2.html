@@ -77,7 +77,7 @@ const storageKeyFor = commit => ["hft.eth-v2", commit, cfg.manifest_sha256, requ
   executors.join(","), cfg.old_executor].join(".");
 let storageKey = storageKeyFor(cfg.commit);
 const timeout = ms => new Promise(resolve => setTimeout(resolve, ms));
-const providers = new Set();
+const providers = [];
 let wallet;
 let busy = false;
 let state = {address: null, transactions: [], migration: {}};
@@ -197,10 +197,22 @@ function invalidateWallet() {
   $("wallet").textContent = "Wallet or network changed. Reconnect Rabby.";
 }
 window.addEventListener("eip6963:announceProvider", event => {
-  const {info, provider} = event.detail || {};
-  if (info?.rdns === "io.rabby" && provider?.isRabby === true) providers.add(provider);
+  const detail = event.detail || {};
+  if (typeof detail.provider?.request === "function") providers.push(detail);
 });
 window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+function pickProvider() {
+  const rabby6963 = providers.find(d =>
+    /rabby/i.test(d.info?.rdns || "") || /rabby/i.test(d.info?.name || "") || d.provider?.isRabby === true);
+  if (rabby6963) return rabby6963.provider;
+  const injected = [window.rabby, ...(window.ethereum?.providers || []), window.ethereum]
+    .filter(p => typeof p?.request === "function");
+  const rabbyInjected = injected.find(p => p.isRabby === true);
+  if (rabbyInjected) return rabbyInjected;
+  if (providers.length) return providers[0].provider;
+  return injected[0] || null;
+}
 
 function rpc(method, params = []) {
   check(wallet, "Connect Rabby first");
@@ -208,30 +220,45 @@ function rpc(method, params = []) {
 }
 async function guard() {
   const [chain, accounts] = await Promise.all([rpc("eth_chainId"), rpc("eth_accounts")]);
-  check(BigInt(chain) === 1n, "Switch Rabby to Ethereum Mainnet (chain ID 1)");
+  check(BigInt(chain) === 1n, "Switch wallet to Ethereum Mainnet (chain ID 1)");
   check(same(accounts[0], cfg.treasury), "Select the treasury wallet in Rabby: " + cfg.treasury);
 }
 async function connect() {
-  window.dispatchEvent(new Event("eip6963:requestProvider"));
-  await timeout(150);
-  const injected = [window.rabby, ...(window.ethereum?.providers || []), window.ethereum];
-  const provider = [...providers, ...injected].find(p => p?.isRabby === true && typeof p.request === "function");
-  check(provider, "Rabby was not detected");
-  if (provider !== wallet) {
-    wallet = provider;
-    provider.on?.("accountsChanged", invalidateWallet);
-    provider.on?.("chainChanged", invalidateWallet);
-    provider.on?.("disconnect", invalidateWallet);
+  $("wallet").className = "mono";
+  $("wallet").textContent = "Connecting wallet...";
+  try {
+    let provider = pickProvider();
+    if (!provider) {
+      window.dispatchEvent(new Event("eip6963:requestProvider"));
+      await timeout(150);
+      provider = pickProvider();
+    }
+    check(provider, "No injected EVM wallet (Rabby) detected. Enable Rabby for this site and reload.");
+    if (provider !== wallet) {
+      wallet = provider;
+      provider.on?.("accountsChanged", invalidateWallet);
+      provider.on?.("chainChanged", invalidateWallet);
+      provider.on?.("disconnect", invalidateWallet);
+    }
+    await rpc("eth_requestAccounts");
+    const chain = await rpc("eth_chainId");
+    if (BigInt(chain) !== 1n) {
+      await rpc("wallet_switchEthereumChain", [{chainId: "0x1"}]);
+    }
+    await guard();
+    await updateWalletBalance();
+    await resumePending(true);
+    if (state.address) await verifyDeployment(state.address);
+  } catch (error) {
+    $("wallet").className = "mono error";
+    $("wallet").textContent = "Connect failed: " + (error?.message || String(error));
+    throw error;
   }
-  await rpc("eth_requestAccounts");
-  await guard();
-  await updateWalletBalance();
-  await resumePending(true);
-  if (state.address) await verifyDeployment(state.address);
 }
 
 async function updateWalletBalance() {
   const bal = BigInt(await rpc("eth_getBalance", [cfg.treasury, "latest"]));
+  $("wallet").className = "mono ok";
   $("wallet").textContent = cfg.treasury + " · " + formatAmount(bal, 18) + " ETH";
   $("wallet").className = bal > 0n ? "ok mono" : "error mono";
 }
