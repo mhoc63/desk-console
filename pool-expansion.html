@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OwnerMulticall · Bulk Pool Approval Console (BSC · Base · Arbitrum)</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --bd:#30363d; --fg:#e6edf3; --muted:#8b949e; --ok:#3fb950; --warn:#d29922; --err:#f85149; --accent:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; max-width:1120px; margin-inline:auto; }
+  h1 { margin:0 0 6px; font-size:20px; }
+  h2 { margin:0 0 10px; font-size:15px; }
+  .sub { color:var(--muted); margin:0 0 16px; font-size:13px; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; word-break:break-all; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  button { background:#21262d; color:var(--fg); border:1px solid var(--bd); border-radius:6px; padding:8px 13px; cursor:pointer; font-weight:600; font-size:13px; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button.primary { background:#1f6feb; border-color:#388bfd; color:#fff; }
+  button.primary:hover:not(:disabled) { background:#388bfd; }
+  button.tab.active { background:#1f6feb; border-color:#388bfd; color:#fff; }
+  button:disabled { opacity:0.45; cursor:not-allowed; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid var(--bd); }
+  .pill.ok { color:var(--ok); border-color:var(--ok); }
+  .pill.warn { color:var(--warn); border-color:var(--warn); }
+  .pill.err { color:var(--err); border-color:var(--err); }
+  .pill.muted { color:var(--muted); }
+  .kv { display:grid; grid-template-columns:190px 1fr; gap:4px 12px; font-size:13px; }
+  .kv .k { color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:8px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--bd); vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; margin-top:10px; }
+  .step { border:1px solid var(--bd); border-radius:6px; padding:12px; background:#0d1117; display:flex; flex-direction:column; gap:8px; }
+  .step-title { font-weight:700; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .step-desc { font-size:12px; color:var(--muted); flex:1; }
+  .log { background:#010409; border:1px solid var(--bd); border-radius:6px; padding:10px; max-height:220px; overflow:auto; white-space:pre-wrap; font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
+  .banner { border-left:3px solid var(--accent); padding:8px 12px; background:#0d1117; font-size:12.5px; margin-bottom:10px; color:#c9d1d9; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; color:var(--muted); font-size:12.5px; }
+</style>
+</head>
+<body>
+<h1>OwnerMulticall · Single-Signature Bulk Pool Approval Console</h1>
+<p class="sub">Zero external dependencies · Immutable controller pinned to <span class="mono" id="hdr-treasury"></span> · Deterministic address across BSC, Base, and Arbitrum (no EIP-7702 delegation on treasury).</p>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <div><strong>Wallet:</strong> <span id="wallet" class="mono">Not connected</span></div>
+      <div class="mono" style="color:var(--muted);margin-top:3px;">OwnerMulticall (<span id="hdr-commit"></span>): <span id="hdr-mc"></span></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-connect" class="primary">Connect Rabby</button>
+      <button id="btn-refresh" disabled>Refresh State</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:8px;">
+    <h2 id="chain-title" style="margin:0;"></h2>
+    <span id="chain-badge" class="pill muted">Connect wallet to read chain</span>
+  </div>
+  <div class="banner" id="chain-banner"></div>
+  <div class="kv" id="chain-kv"></div>
+</div>
+
+<div class="card">
+  <h2>One-Time Setup + Single-Signature Pool Batch</h2>
+  <p class="sub" style="margin-bottom:6px;">Steps 1 and 2 run once per chain (about $0.00001–$0.00003 gas; emergency <span class="mono">withdrawAll</span> stays directly callable by treasury EOA at all times). Step 3 runs <span class="mono">acceptOwnership()</span> (if pending) plus every checked, unapproved pool in <strong>one signature</strong>. Future expansions use Step 3 alone.</p>
+  <div class="steps">
+    <div class="step">
+      <div class="step-title"><span>1. Deploy OwnerMulticall</span><span id="st1" class="pill muted">—</span></div>
+      <div class="step-desc">Sends deterministic CREATE2 initcode (1,897 B) to <span class="mono">0x4e59…956C</span> and verifies deployed runtime Keccak-256 and <span class="mono">CONTROLLER()</span>.</div>
+      <button id="btn-step1" disabled>Deploy via CREATE2</button>
+    </div>
+    <div class="step">
+      <div class="step-title"><span>2. Start Ownership Handover</span><span id="st2" class="pill muted">—</span></div>
+      <div class="step-desc">Calls two-step <span class="mono">transferOwnership(OwnerMulticall)</span> on the live executor. Vault custody and live hot trading do not stop.</div>
+      <button id="btn-step2" disabled>transferOwnership</button>
+    </div>
+    <div class="step">
+      <div class="step-title"><span>3. Approve Selected Pools</span><span id="st3" class="pill muted">—</span></div>
+      <div class="step-desc" id="step3-desc">Executes one atomic <span class="mono">OwnerMulticall.exec(calls)</span> simulated via <span class="mono">eth_call</span> first.</div>
+      <button id="btn-step3" class="primary" disabled>Sign 1-Tx Bulk Approval</button>
+    </div>
+  </div>
+
+  <details>
+    <summary>Rollback: return executor ownership back to treasury EOA</summary>
+    <div class="row" style="margin-top:8px;justify-content:flex-start;">
+      <button id="btn-rb1" disabled>R1. exec([transferOwnership(EOA)])</button>
+      <button id="btn-rb2" disabled>R2. acceptOwnership() from EOA</button>
+      <span class="mono" style="color:var(--muted);">Unlocks only when applicable to current live owner / pendingOwner state.</span>
+    </div>
+  </details>
+</div>
+
+<div class="card">
+  <div class="row">
+    <h2 style="margin:0;">Verified Tier-A Pools (<span id="sel-count">0</span> pending selected)</h2>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="btn-sel-def">Recommended</button>
+      <button id="btn-sel-all">Select All</button>
+      <button id="btn-sel-none">Clear</button>
+    </div>
+  </div>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          <th>ID / Slot</th>
+          <th>Venue</th>
+          <th>Pair</th>
+          <th>Fee (bp)</th>
+          <th>Depth</th>
+          <th>24h Vol</th>
+          <th>Status</th>
+          <th>Address</th>
+          <th>Note</th>
+        </tr>
+      </thead>
+      <tbody id="pool-rows"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:6px;">
+    <h2 style="margin:0;">Execution Log</h2>
+    <button id="btn-copy-log">Copy Log</button>
+  </div>
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+"use strict";
+const CFG = {"treasury":"0xf64C86a778B4A398a0e08565e2A77C91c88cE895","create2Deployer":"0x4e59b44847b379578588920cA78FbF26c0B4956C","multicall":{"commit":"369dcd61b58fb20a3313b781daa1ec92c45c9813","address":"0x05827cf12EB3F5826488C47889FeC8Fb2F4cd89D","initcodeKeccak256":"0xb6a2814bf8d58ee56e79757673ea2a88cd767f295d77125c7eee5ee217308036","runtimeKeccak256":"0x4db1d49adee68828a0502da599152ff2dccfaf776af2ed4d1977112f76b8d386","create2Calldata":"0x000000000000000000000000000000000000000000000000000000000000000060a03461008e57601f61074938819003918201601f19168301916001600160401b038311848410176100925780849260209460405283398101031261008e57516001600160a01b03811680820361008e571561007c576080526040516106a290816100a7823960805181818160730152818160d001526102540152f35b604051632f62e27560e01b8152600490fd5b5f80fd5b634e487b7160e01b5f52604160045260245ffdfe6080604081815260049182361015610033575b50361561002657516344c990c360e01b8152fd5b516344c990c360e01b8152fd5b5f3560e01c9081635c3e9760146101fd5750806364494551146100a65763ee0fc12114610060575f610012565b346100a2575f3660031901126100a257517f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03168152602090f35b5f80fd5b50346100a25760203660031901126100a25781356001600160a01b0381811692918390036100a2577f00000000000000000000000000000000000000000000000000000000000000001633036101ef577f512cfb24d02d4e7970edab7af3d5fdf39d2fb60964fe5b8d7aa96b74d75c6acf805c6101df576001815d82156101cf573083146101b957479283156101a9576020945f80808088865af1610149610646565b9015610183575050905f917f6c342d9ac4bf6bed79338c7994cba033b8bdaf332b32e1793c0fd8e29aa740e8868551878152a25d51908152f35b8451636ceb3ddd60e01b815291820187905281906101a5906024830190610539565b0390fd5b8251631eda298560e01b81528590fd5b8151630d7bff4d60e11b81525f81860152602490fd5b815163d27b444360e01b81528490fd5b815163b5dfd9e560e01b81528490fd5b516282b42960e81b81529050fd5b60208484366003190183136100a257813567ffffffffffffffff8082116100a257366023830112156100a257818401359081116100a257602495868301928736918460051b0101116100a2576001600160a01b03907f00000000000000000000000000000000000000000000000000000000000000008216330361052c57507f512cfb24d02d4e7970edab7af3d5fdf39d2fb60964fe5b8d7aa96b74d75c6acf92835c61051c576001976001855d831561050c575f925f905b85821061048b57505034830361046f576102da6102d5859a989a6105fb565b6105c1565b98848a526102e7856105fb565b601f19015f5b8181106104605750505f5b85811061038f5750505050835f93927fc409c9a7918eb001ef067382e0bac7f1eeeb6f5ff95aa585be7e4255fca6488292825191825288820152a15d80519280840190808552855180925280838601938360051b8701019601925f905b8382106103625786880387f35b9091929394838061037e839a603f198b82030186528951610539565b999701959493919091019101610355565b61039d8187869d9b9d610577565b8881016103aa8183610613565b905015158061044f575b61043b57818a5f93928e6103d26103cb87966105ad565b9285610613565b8094519485928337810186815203930135905af16103ee610646565b901561041657908b91610401828c610681565b5261040c818b610681565b50019997996102f8565b886101a592948151958695635c0dee5d60e01b87528601528401526044830190610539565b50508751634aa4512760e01b815291820152fd5b50610459826105ad565b3b156103b4565b60608c82018c01528a016102ed565b8660449184885192634a09443160e01b84528301523490820152fd5b9093610498858786610577565b826104a2826105ad565b16156104f65730836104b3836105ad565b16146104e0578a013581018091116104ce57938a01906102b6565b8260118a634e487b7160e01b5f52525ffd5b8851630d7bff4d60e11b8152808b018790528490fd5b885163360de8d360e21b8152808b018790528490fd5b855163c2e5347d60e01b81528790fd5b845163b5dfd9e560e01b81528690fd5b6282b42960e81b81528590fd5b91908251928382525f5b848110610563575050825f602080949584010152601f8019910116010190565b602081830181015184830182015201610543565b91908110156105995760051b81013590605e19813603018212156100a2570190565b634e487b7160e01b5f52603260045260245ffd5b356001600160a01b03811681036100a25790565b6040519190601f01601f1916820167ffffffffffffffff8111838210176105e757604052565b634e487b7160e01b5f52604160045260245ffd5b67ffffffffffffffff81116105e75760051b60200190565b903590601e19813603018212156100a2570180359067ffffffffffffffff82116100a2576020019181360383136100a257565b3d1561067c573d9067ffffffffffffffff82116105e757610670601f8301601f19166020016105c1565b9182523d5f602084013e565b606090565b80518210156105995760209160051b01019056fea164736f6c6343000818000a000000000000000000000000f64c86a778b4a398a0e08565e2a77c91c88ce895"},"chains":[{"key":"bsc","name":"BSC","chainId":56,"chainIdHex":"0x38","nativeSym":"BNB","explorerTx":"https://bscscan.com/tx/","explorerAddr":"https://bscscan.com/address/","rpcHints":["https://bsc-dataseed.bnbchain.org","https://bsc-rpc.publicnode.com"],"executor":"0x79cff7a8923e897ca52d44cbb76e2e67e78f9297","execKind":"v1","tokenCapNote":"5 / 32 tracked tokens (0 new tokens added)","banner":"All 7 default-checked pools are \u003c= 5 bp. Volume figures are 6h exact x4 annualized.","pools":[{"id":"10","venue":"pcs_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"5.00","depth":"$2,944/bp","vol":"$7.09M/d","address":"0xd0e226f674bbf064f54ab47f42473ff80db98cba","defaultOn":true,"note":"Tier A"},{"id":"11","venue":"uni_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"5.00","depth":"$2,900/bp","vol":"$7.03M/d","address":"0x0f338ec12d3f7c3d77a4b9fcc1f95f3fb6ad0ea6","defaultOn":true,"note":"Tier A"},{"id":"12","venue":"pcs_v3","pair":"USDT/BTCB (BTC/USDT)","feeBp":"1.00","depth":"$74/bp","vol":"$5.99M/d","address":"0x247f51881d1e3ae0f759afb801413a6c948ef442","defaultOn":true,"note":"Tier A"},{"id":"13","venue":"pcs_v3","pair":"WETH/WBNB (BNB/ETH)","feeBp":"1.00","depth":"$181/bp","vol":"$4.80M/d","address":"0x62fcb3c1794fb95bd8b1a97f6ad5d8a7e4943a1e","defaultOn":true,"note":"Tier A"},{"id":"14","venue":"pcs_v3","pair":"WETH/BTCB (BTC/ETH)","feeBp":"5.00","depth":"$932/bp","vol":"$2.92M/d","address":"0x4bba1018b967e59220b22ca03f68821a3276c9a6","defaultOn":true,"note":"Tier A \u00b7 BTCB/WETH"},{"id":"15","venue":"uni_v3","pair":"USDT/BTCB (BTC/USDT)","feeBp":"5.00","depth":"$138/bp","vol":"$1.88M/d","address":"0x813c0decbb1097fff46d0ed6a39fb5f6a83043f4","defaultOn":true,"note":"Tier A"},{"id":"16","venue":"pcs_v3","pair":"WETH/USDT (ETH/USDT)","feeBp":"5.00","depth":"$52/bp","vol":"$0.73M/d","address":"0xbe141893e4c6ad9272e8c04bab7e6a10604501a5","defaultOn":true,"note":"Tier A"},{"id":"17","venue":"pcs_v3","pair":"USDT/USDC","feeBp":"1.00","depth":"$240k/bp","vol":"$6.27M/d","address":"0x92b7807bf19b7dddf89b706143896d05228f3121","defaultOn":false,"note":"Opt-in \u00b7 stable"},{"id":"18","venue":"pcs_v3","pair":"USDT/USDC","feeBp":"5.00","depth":"$206k/bp","vol":"$1.55M/d","address":"0x4f31fa980a675570939b737ebdde0471a4be40eb","defaultOn":false,"note":"Opt-in \u00b7 stable"},{"id":"19","venue":"uni_v3","pair":"BTCB/WBNB (BNB/BTC)","feeBp":"5.00","depth":"$707/bp","vol":"$1.35M/d","address":"0x28df0835942396b7a1b7ae1cd068728e6ddbbafd","defaultOn":false,"note":"Opt-in \u00b7 unchecked by default"}]},{"key":"base","name":"Base","chainId":8453,"chainIdHex":"0x2105","nativeSym":"ETH","explorerTx":"https://basescan.org/tx/","explorerAddr":"https://basescan.org/address/","rpcHints":["https://mainnet.base.org","https://base-rpc.publicnode.com"],"executor":"0xB221f5501F7dB3B3210ff0E0526020292216D63f","execKind":"v2","tokenCapNote":"3 / 64 tracked tokens (0 new tokens added); compact slots 15-24 (slot 6 stays empty)","banner":"UniV3 WETH/USDC 0.30% ($53.53M/24h) is already registered at slot 10 (0 owner txs). Compact V2 registerCompactPool(slot, pool, false) assigns slots 15-24 below. Verifies hotExecutor != treasury before handover.","pools":[{"slot":15,"id":"15","venue":"aero_cl_v2","pair":"WETH/USDC","feeBp":"9.28","depth":"$374/bp","vol":"$5.61M/d","address":"0x2a430bebd2082d8e05d56d64dede8944279bbc24","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"slot":16,"id":"16","venue":"uni_v3","pair":"WETH/cbBTC","feeBp":"30.00","depth":"$3,938/bp","vol":"$1.25M/d","address":"0x8c7080564b5a792a33ef2fd473fba6364d5495e5","defaultOn":true,"note":"Tier A \u00b7 static 30bp"},{"slot":17,"id":"17","venue":"aero_cl_v1","pair":"USDC/cbBTC","feeBp":"6.00","depth":"$48/bp","vol":"$0.78M/d","address":"0x4e962bb3889bf030368f56810a9c96b83cb3e778","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6.5bp"},{"slot":18,"id":"18","venue":"uni_v3","pair":"USDC/cbBTC","feeBp":"30.00","depth":"$422/bp","vol":"$0.72M/d","address":"0xec558e484cc9f2210714e345298fdc53b253c27d","defaultOn":true,"note":"Tier A \u00b7 static 30bp"},{"slot":19,"id":"19","venue":"aero_cl_f8f2","pair":"WETH/cbBTC","feeBp":"8.00","depth":"$218/bp","vol":"$0.51M/d","address":"0x42d4a22cad0f5a49681a5715ce994af73a43b76b","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"slot":20,"id":"20","venue":"pcs_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$35/bp","vol":"$0.46M/d","address":"0xb775272e537cc670c65dc852908ad47015244eaf","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6.5bp"},{"slot":21,"id":"21","venue":"pcs_v3","pair":"WETH/cbBTC","feeBp":"5.00","depth":"$226/bp","vol":"$0.43M/d","address":"0xd974d59e30054cf1abeded0c9947b0d8baf90029","defaultOn":true,"note":"Tier A \u00b7 recycles cbBTC"},{"slot":22,"id":"22","venue":"pcs_v3","pair":"USDC/cbBTC","feeBp":"5.00","depth":"$66/bp","vol":"$0.37M/d","address":"0x26e263efdc91f0d3279e2ec2bd58a7ca5c2fce62","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6.5bp"},{"slot":23,"id":"23","venue":"aero_cl_f8f2","pair":"WETH/USDC","feeBp":"7.50","depth":"$33/bp","vol":"$0.35M/d","address":"0x3fe04a59ebd38cf06080a6f60a98d124eb59392a","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"slot":24,"id":"24","venue":"aero_cl_v1","pair":"WETH/cbBTC","feeBp":"25.95","depth":"$647/bp","vol":"$0.26M/d","address":"0x70acdf2ad0bf2402c957154f944c19ef4e1cbae1","defaultOn":false,"note":"Opt-in \u00b7 high dynamic fee"}]},{"key":"arb","name":"Arbitrum One","chainId":42161,"chainIdHex":"0xa4b1","nativeSym":"ETH","explorerTx":"https://arbiscan.io/tx/","explorerAddr":"https://arbiscan.io/address/","rpcHints":["https://arb1.arbitrum.io/rpc","https://arbitrum-one-rpc.publicnode.com"],"executor":"0x7a5c2f349d614f788b0d7cd439545e4a84e4489b","execKind":"v1","tokenCapNote":"5 / 32 tracked tokens (0 new tokens added)","banner":"Registers approved pools via setApprovedPool(pool, true) on the executor contract only.","pools":[{"id":"10","venue":"aero_cl","pair":"WBTC/USDC","feeBp":"7.59","depth":"$92/bp","vol":"$1.02M/d","address":"0x8e7dfd89de71e4a206295ca68760b2fc58ce053c","defaultOn":true,"note":"Tier A \u00b7 dynamic fee"},{"id":"11","venue":"pcs_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$66/bp","vol":"$0.79M/d","address":"0xd9e2a1a61b6e61b275cec326465d417e52c1b95c","defaultOn":true,"note":"Tier A \u00b7 native \u003c=6bp"},{"id":"12","venue":"sushi_v3","pair":"WETH/USDC","feeBp":"5.00","depth":"$63/bp","vol":"$0.72M/d","address":"0xf3eb87c1f6020982173c908e7eb31aa66c1f0296","defaultOn":true,"note":"Tier A \u00b7 uniV3 callback"},{"id":"13","venue":"pcs_v3","pair":"WBTC/USDC","feeBp":"5.00","depth":"$35/bp","vol":"$0.63M/d","address":"0x843ac8dc6d34aeb07a56812b8b36429ee46bdd07","defaultOn":true,"note":"Tier A \u00b7 depth \u003c $50 floor"},{"id":"14","venue":"aero_cl","pair":"WETH/USDC","feeBp":"6.73","depth":"$27/bp","vol":"$0.39M/d","address":"0x30c83aaecc7ceabea96b881a62729a1df366efd5","defaultOn":true,"note":"Tier A \u00b7 depth spikes"},{"id":"15","venue":"pcs_v3","pair":"WETH/USDT","feeBp":"5.00","depth":"$29/bp","vol":"$0.34M/d","address":"0x0bacc7a9717e70ea0da5ac075889bd87d4c81197","defaultOn":true,"note":"Tier A \u00b7 depth spikes"},{"id":"16","venue":"uni_v3","pair":"WETH/USDC","feeBp":"30.00","depth":"$122/bp","vol":"$0.33M/d","address":"0xc473e2aee3441bf9240be85eb122abb059a3b57c","defaultOn":true,"note":"Tier A \u00b7 static 30bp"},{"id":"17","venue":"aero_cl","pair":"USDC/USDT","feeBp":"0.16","depth":"$122k/bp","vol":"$3.19M/d","address":"0x412cf90dc0e435e9f68d2d810b24fe7d2904085b","defaultOn":false,"note":"Opt-in \u00b7 stable rebalance"},{"id":"18","venue":"uni_v3","pair":"USDC/USDT","feeBp":"1.00","depth":"$201k/bp","vol":"$1.34M/d","address":"0xbe3ad6a5669dc0b8b12febc03608860c31e2eef6","defaultOn":false,"note":"Opt-in \u00b7 stable rebalance"}]}]};
+
+// Pure-JS Keccak-256 (Ethereum padding 0x01) for verifying deployed runtime codehash.
+const K_RC = [
+  0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,
+  0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,
+  0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,
+  0x000000008000808bn,0x800000000000008bn,0x8000000000008089n,0x8000000000008003n,
+  0x8000000000008002n,0x8000000000000080n,0x000000000000800an,0x800000008000000an,
+  0x8000000080008081n,0x8000000000008080n,0x0000000080000001n,0x8000000080008008n,
+];
+const K_RHO = [
+  0,36,3,41,18, 1,44,10,45,2, 62,6,43,15,61, 28,55,25,21,56, 27,20,39,8,14
+];
+const M64 = 0xffffffffffffffffn;
+const rot64 = (x, n) => ((x << BigInt(n)) | (x >> BigInt(64 - n))) & M64;
+function hexToBytes(hex) {
+  const h = hex.startsWith("0x") ? hex.slice(2) : hex;
+  if (h.length % 2 !== 0) throw new Error("Odd hex length");
+  const out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+function keccak256Hex(hex) {
+  const src = hexToBytes(hex);
+  const rate = 136;
+  const rem = src.length % rate;
+  const padLen = rem === 0 ? rate : rate - rem;
+  const buf = new Uint8Array(src.length + padLen);
+  buf.set(src);
+  buf[src.length] = 0x01;
+  buf[buf.length - 1] ^= 0x80;
+  const s = new Array(25).fill(0n);
+  const b = new Array(25).fill(0n);
+  const c = new Array(5).fill(0n);
+  for (let off = 0; off < buf.length; off += rate) {
+    for (let i = 0; i < 17; i++) {
+      let lane = 0n;
+      for (let j = 0; j < 8; j++) lane |= BigInt(buf[off + i * 8 + j]) << BigInt(8 * j);
+      const x = i % 5, y = (i / 5) | 0;
+      s[x * 5 + y] ^= lane;
+    }
+    for (let r = 0; r < 24; r++) {
+      for (let x = 0; x < 5; x++) c[x] = s[x*5] ^ s[x*5+1] ^ s[x*5+2] ^ s[x*5+3] ^ s[x*5+4];
+      for (let x = 0; x < 5; x++) {
+        const d = c[(x + 4) % 5] ^ rot64(c[(x + 1) % 5], 1);
+        for (let y = 0; y < 5; y++) s[x*5+y] ^= d;
+      }
+      for (let x = 0; x < 5; x++) {
+        for (let y = 0; y < 5; y++) b[y * 5 + ((2 * x + 3 * y) % 5)] = rot64(s[x*5+y], K_RHO[x*5+y]);
+      }
+      for (let x = 0; x < 5; x++) {
+        for (let y = 0; y < 5; y++) s[x*5+y] = b[x*5+y] ^ ((~b[((x + 1) % 5) * 5 + y]) & M64 & b[((x + 2) % 5) * 5 + y]);
+      }
+      s[0] ^= K_RC[r];
+    }
+  }
+  let out = "0x";
+  for (let i = 0; i < 4; i++) {
+    const lane = s[i * 5];
+    for (let j = 0; j < 8; j++) out += Number((lane >> BigInt(8 * j)) & 0xffn).toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+// Verified 4-byte selectors (cast sig)
+const SEL = {
+  owner: "0x8da5cb5b",
+  pendingOwner: "0xe30c3978",
+  TREASURY: "0x2d2c5565",
+  hotExecutor: "0xcbfd30c9",
+  paused: "0x5c975abb",
+  transferOwnership: "0xf2fde38b",
+  acceptOwnership: "0x79ba5097",
+  registerCompactPool: "0x08bb7b47",
+  setApprovedPool: "0x32e822e4",
+  approvedPools: "0xf0bbcec4",
+  poolIdPlusOneByAddr: "0x40793676",
+  poolSlotById: "0x579f171e",
+  ownPoolBlacklist: "0x4b18b371",
+  CONTROLLER: "0xee0fc121",
+  exec: "0x5c3e9760",
+};
+
+const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
+const $ = id => document.getElementById(id);
+const same = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+const padAddr = a => a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+const padUint = n => BigInt(n).toString(16).padStart(64, "0");
+const decAddr = h => (h && h.length >= 66) ? ("0x" + h.slice(-40).toLowerCase()) : ZERO_ADDR;
+const decBig = h => (h && h !== "0x") ? BigInt(h) : 0n;
+const qty = n => "0x" + BigInt(n).toString(16);
+const fmtEth = wei => {
+  const w = BigInt(wei);
+  const whole = w / 1000000000000000000n;
+  const frac = (w % 1000000000000000000n).toString().padStart(18, "0").slice(0, 6);
+  return `${whole}.${frac}`;
+};
+function check(cond, msg) { if (!cond) throw new Error(msg); }
+
+function encodeTransferOwnership(newOwner) {
+  return SEL.transferOwnership + padAddr(newOwner);
+}
+function encodePoolCall(ch, p) {
+  if (ch.execKind === "v2") {
+    return SEL.registerCompactPool + padUint(p.slot) + padAddr(p.address) + padUint(0);
+  }
+  return SEL.setApprovedPool + padAddr(p.address) + padUint(1);
+}
+// ABI-encode OwnerMulticall.exec(Call[] calldata calls) where Call = (address target, uint256 value, bytes data)
+function encodeExec(calls) {
+  const encodedElems = calls.map(c => {
+    const raw = c.data.startsWith("0x") ? c.data.slice(2).toLowerCase() : c.data.toLowerCase();
+    check(raw.length % 2 === 0, "Odd calldata hex length");
+    const byteLen = raw.length / 2;
+    const padded = raw.padEnd(Math.ceil(byteLen / 32) * 64, "0");
+    return padAddr(c.target) + padUint(c.value || 0n) + padUint(96) + padUint(byteLen) + padded;
+  });
+  let head = "";
+  let tail = "";
+  let offsetBytes = calls.length * 32;
+  for (const elem of encodedElems) {
+    head += padUint(offsetBytes);
+    tail += elem;
+    offsetBytes += elem.length / 2;
+  }
+  return SEL.exec + padUint(32) + padUint(calls.length) + head + tail;
+}
+
+const providers = [];
+let wallet = null;
+let connectedAcct = null;
+let activeKey = CFG.chains[0].key;
+let busy = false;
+const selected = {};
+const live = {};
+
+for (const ch of CFG.chains) {
+  selected[ch.key] = new Set(ch.pools.filter(p => p.defaultOn).map(p => p.address.toLowerCase()));
+  live[ch.key] = null;
+}
+
+function logLine(msg, cls = "") {
+  const ts = new Date().toISOString().slice(11, 19) + "Z";
+  const el = document.createElement("div");
+  if (cls) el.className = cls;
+  el.textContent = `[${ts}] ${msg}`;
+  $("log").appendChild(el);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+function logTx(ch, label, hash) {
+  const ts = new Date().toISOString().slice(11, 19) + "Z";
+  const el = document.createElement("div");
+  el.appendChild(document.createTextNode(`[${ts}] ${label}: `));
+  const a = document.createElement("a");
+  a.href = ch.explorerTx + hash;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.textContent = hash;
+  el.appendChild(a);
+  $("log").appendChild(el);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function getChain() { return CFG.chains.find(c => c.key === activeKey); }
+
+function invalidateWallet(reason) {
+  connectedAcct = null;
+  for (const ch of CFG.chains) live[ch.key] = null;
+  $("wallet").className = "mono warn";
+  $("wallet").textContent = reason || "Wallet or account changed. Reconnect Rabby.";
+  $("btn-refresh").disabled = true;
+  render();
+}
+
+window.addEventListener("eip6963:announceProvider", ev => {
+  const d = ev.detail || {};
+  if (typeof d.provider?.request === "function") providers.push(d);
+});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+function pickProvider() {
+  const rabby6963 = providers.find(d =>
+    /rabby/i.test(d.info?.rdns || "") || /rabby/i.test(d.info?.name || "") || d.provider?.isRabby === true);
+  if (rabby6963) return rabby6963.provider;
+  const injected = [window.rabby, ...(window.ethereum?.providers || []), window.ethereum]
+    .filter(p => typeof p?.request === "function");
+  const rabbyInj = injected.find(p => p.isRabby === true);
+  if (rabbyInj) return rabbyInj;
+  return providers[0]?.provider || injected[0] || null;
+}
+
+async function rpc(method, params = []) {
+  check(wallet, "Connect Rabby first");
+  return wallet.request({ method, params });
+}
+const ethCall = (to, data, from) => {
+  const obj = { to, data };
+  if (from) obj.from = from;
+  return rpc("eth_call", [obj, "latest"]);
+};
+
+async function ensureChain(ch) {
+  const cur = await rpc("eth_chainId");
+  if (BigInt(cur) === BigInt(ch.chainId)) return;
+  try {
+    await rpc("wallet_switchEthereumChain", [{ chainId: ch.chainIdHex }]);
+  } catch (err) {
+    if (err && err.code === 4902) {
+      await rpc("wallet_addEthereumChain", [{
+        chainId: ch.chainIdHex,
+        chainName: ch.name,
+        nativeCurrency: { name: ch.nativeSym, symbol: ch.nativeSym, decimals: 18 },
+        rpcUrls: ch.rpcHints,
+        blockExplorerUrls: [ch.explorerAddr.replace(/address\/$/, "")],
+      }]);
+    } else {
+      throw err;
+    }
+  }
+  const after = await rpc("eth_chainId");
+  check(BigInt(after) === BigInt(ch.chainId), `Switch Rabby to ${ch.name} (chain ID ${ch.chainId})`);
+}
+
+async function guard(ch) {
+  await ensureChain(ch);
+  const accounts = await rpc("eth_accounts");
+  check(accounts.length && same(accounts[0], CFG.treasury), `Select treasury wallet in Rabby: ${CFG.treasury}`);
+  connectedAcct = accounts[0];
+}
+
+async function connect() {
+  if (busy) return;
+  busy = true;
+  $("wallet").className = "mono";
+  $("wallet").textContent = "Connecting wallet...";
+  try {
+    let provider = pickProvider();
+    if (!provider) {
+      window.dispatchEvent(new Event("eip6963:requestProvider"));
+      await new Promise(r => setTimeout(r, 150));
+      provider = pickProvider();
+    }
+    check(provider, "No injected EVM wallet (Rabby) detected. Enable Rabby for this site and reload.");
+    if (provider !== wallet) {
+      wallet = provider;
+      provider.on?.("accountsChanged", () => invalidateWallet("Account changed. Click Connect Rabby."));
+      provider.on?.("disconnect", () => invalidateWallet("Wallet disconnected. Click Connect Rabby."));
+      provider.on?.("chainChanged", () => {
+        if (connectedAcct && !busy) runLocked(() => refreshActive(false));
+      });
+    }
+    const accts = await rpc("eth_requestAccounts");
+    check(accts.length && same(accts[0], CFG.treasury), `Connected ${accts[0] || "none"}, expected treasury ${CFG.treasury}`);
+    connectedAcct = accts[0];
+    $("btn-refresh").disabled = false;
+    logLine(`Connected ${connectedAcct}`, "ok");
+    await refreshActive(true);
+  } catch (err) {
+    $("wallet").className = "mono err";
+    $("wallet").textContent = "Connect failed: " + (err?.message || String(err));
+    logLine("Connect failed: " + (err?.message || String(err)), "err");
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function refreshActive(switchNet = false) {
+  const ch = getChain();
+  if (!wallet || !connectedAcct) return;
+  if (switchNet) await ensureChain(ch);
+  const curCid = BigInt(await rpc("eth_chainId"));
+  if (curCid !== BigInt(ch.chainId)) {
+    live[ch.key] = null;
+    render();
+    return;
+  }
+  const ex = ch.executor;
+  const mc = CFG.multicall.address;
+  const [balHex, ownerHex, pendHex, treasHex, pausedHex, c2Code, mcCode, hotHex] = await Promise.all([
+    rpc("eth_getBalance", [CFG.treasury, "latest"]),
+    ethCall(ex, SEL.owner),
+    ethCall(ex, SEL.pendingOwner),
+    ethCall(ex, SEL.TREASURY),
+    ethCall(ex, SEL.paused),
+    rpc("eth_getCode", [CFG.create2Deployer, "latest"]),
+    rpc("eth_getCode", [mc, "latest"]),
+    ch.execKind === "v2" ? ethCall(ex, SEL.hotExecutor) : Promise.resolve(null),
+  ]);
+  const mcDeployed = !!(mcCode && mcCode !== "0x" && mcCode.length > 2);
+  let mcCodeHash = null;
+  let mcController = null;
+  if (mcDeployed) {
+    mcCodeHash = keccak256Hex(mcCode);
+    mcController = decAddr(await ethCall(mc, SEL.CONTROLLER));
+  }
+  const poolState = {};
+  for (const p of ch.pools) {
+    const a = p.address.toLowerCase();
+    const blHex = await ethCall(ex, SEL.ownPoolBlacklist + padAddr(a));
+    const bl = decBig(blHex) !== 0n;
+    if (ch.execKind === "v2") {
+      const [idP1Hex, slotHex] = await Promise.all([
+        ethCall(ex, SEL.poolIdPlusOneByAddr + padAddr(a)),
+        ethCall(ex, SEL.poolSlotById + padUint(p.slot)),
+      ]);
+      const idP1 = Number(decBig(idP1Hex));
+      const slotVal = decBig(slotHex);
+      const occupant = "0x" + (slotVal & ((1n << 160n) - 1n)).toString(16).padStart(40, "0");
+      poolState[a] = {
+        approved: idP1 > 0,
+        registeredSlot: idP1 > 0 ? idP1 - 1 : null,
+        slotConflict: occupant !== ZERO_ADDR && !same(occupant, a) ? occupant : null,
+        blacklisted: bl,
+      };
+    } else {
+      const apprHex = await ethCall(ex, SEL.approvedPools + padAddr(a));
+      poolState[a] = { approved: decBig(apprHex) !== 0n, registeredSlot: null, slotConflict: null, blacklisted: bl };
+    }
+  }
+  const afterCid = BigInt(await rpc("eth_chainId"));
+  const afterAccts = await rpc("eth_accounts");
+  if (afterCid !== BigInt(ch.chainId) || ch.key !== activeKey || !afterAccts.length || !same(afterAccts[0], CFG.treasury)) {
+    live[ch.key] = null;
+    logLine(`[${ch.name}] Discarded stale read after network or account switch.`, "warn");
+    render();
+    return;
+  }
+  live[ch.key] = {
+    balWei: decBig(balHex),
+    owner: decAddr(ownerHex),
+    pendingOwner: decAddr(pendHex),
+    treasury: decAddr(treasHex),
+    paused: decBig(pausedHex) !== 0n,
+    hotExecutor: hotHex ? decAddr(hotHex) : null,
+    hasCreate2: !!(c2Code && c2Code !== "0x" && c2Code.length > 2),
+    mcDeployed,
+    mcCodeLen: mcDeployed ? (mcCode.length - 2) / 2 : 0,
+    mcCodeHash,
+    mcHashOk: mcDeployed && same(mcCodeHash, CFG.multicall.runtimeKeccak256),
+    mcController,
+    mcCtrlOk: mcDeployed && same(mcController, CFG.treasury),
+    poolState,
+  };
+  $("wallet").className = "mono ok";
+  $("wallet").textContent = `${CFG.treasury} · ${fmtEth(live[ch.key].balWei)} ${ch.nativeSym} (${ch.name})`;
+  logLine(`[${ch.name}] Refreshed: mc=${mcDeployed ? (live[ch.key].mcHashOk && live[ch.key].mcCtrlOk ? "VERIFIED" : "MISMATCH") : "not-deployed"}, owner=${live[ch.key].owner}, pending=${live[ch.key].pendingOwner}`);
+  render();
+}
+
+async function waitReceipt(ch, hash) {
+  logTx(ch, `[${ch.name}] Submitted`, hash);
+  for (let i = 0; i < 180; i++) {
+    const r = await rpc("eth_getTransactionReceipt", [hash]);
+    if (r) {
+      check(r.status === "0x1", `Transaction reverted on-chain: ${hash}`);
+      logLine(`[${ch.name}] Confirmed in block ${BigInt(r.blockNumber)} (gasUsed=${BigInt(r.gasUsed)})`, "ok");
+      return r;
+    }
+    await new Promise(res => setTimeout(res, 1500));
+  }
+  throw new Error(`Timed out waiting for receipt: ${hash}. Click Refresh State before retrying.`);
+}
+
+async function assertChainAndAcct(ch) {
+  const [cid, accts] = await Promise.all([rpc("eth_chainId"), rpc("eth_accounts")]);
+  check(BigInt(cid) === BigInt(ch.chainId), `Network changed mid-action; expected ${ch.name} (${ch.chainId})`);
+  check(accts.length && same(accts[0], CFG.treasury), `Account changed mid-action; expected ${CFG.treasury}`);
+}
+
+async function sendChecked(ch, txParams, label) {
+  await assertChainAndAcct(ch);
+  const gasHex = await rpc("eth_estimateGas", [{ ...txParams, from: CFG.treasury }]);
+  const est = BigInt(gasHex);
+  const gasLimit = (est * 125n) / 100n + 25000n;
+  await assertChainAndAcct(ch);
+  logLine(`[${ch.name}] ${label}: eth_call passed, estGas=${est}, sending gasLimit=${gasLimit}...`);
+  const hash = await rpc("eth_sendTransaction", [{
+    from: CFG.treasury,
+    to: txParams.to,
+    value: txParams.value || "0x0",
+    data: txParams.data,
+    chainId: ch.chainIdHex,
+    gas: qty(gasLimit),
+  }]);
+  return waitReceipt(ch, hash);
+}
+
+function pendingSelectedPools(ch) {
+  const st = live[ch.key];
+  const sel = selected[ch.key];
+  return ch.pools.filter(p => {
+    const a = p.address.toLowerCase();
+    if (!sel.has(a)) return false;
+    if (!st) return true;
+    const ps = st.poolState[a];
+    return ps && !ps.approved && !ps.blacklisted && !ps.slotConflict;
+  });
+}
+
+async function runLocked(fn) {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    await fn();
+  } catch (err) {
+    logLine("ERROR: " + (err?.data?.message || err?.message || String(err)), "err");
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function doStep1() {
+  const ch = getChain();
+  await guard(ch);
+  await refreshActive(false);
+  const st = live[ch.key];
+  check(st && same(st.treasury, CFG.treasury), "Executor TREASURY() mismatch");
+  check(st.hasCreate2, `Deterministic CREATE2 deployer ${CFG.create2Deployer} missing on ${ch.name}`);
+  if (st.mcDeployed) {
+    check(st.mcHashOk && st.mcCtrlOk, "Existing contract at OwnerMulticall address failed hash/controller check");
+    logLine(`[${ch.name}] OwnerMulticall already deployed and verified.`, "ok");
+    return;
+  }
+  const sim = await ethCall(CFG.create2Deployer, CFG.multicall.create2Calldata, CFG.treasury);
+  check(same(sim, CFG.multicall.address), `CREATE2 simulation returned ${sim}, expected ${CFG.multicall.address}`);
+  await sendChecked(ch, { to: CFG.create2Deployer, data: CFG.multicall.create2Calldata, value: "0x0" }, "Deploy OwnerMulticall");
+  await refreshActive(false);
+  check(live[ch.key].mcHashOk && live[ch.key].mcCtrlOk, "Post-deploy verification failed: runtime hash or CONTROLLER() mismatch");
+  logLine(`[${ch.name}] Verified OwnerMulticall runtime hash and CONTROLLER().`, "ok");
+}
+
+async function doStep2() {
+  const ch = getChain();
+  await guard(ch);
+  await refreshActive(false);
+  const st = live[ch.key];
+  check(st, "Chain state discarded after network or account change; retry.");
+  check(st.mcDeployed && st.mcHashOk && st.mcCtrlOk, "Complete and verify Step 1 (Deploy OwnerMulticall) first");
+  check(same(st.treasury, CFG.treasury), "Executor TREASURY() mismatch");
+  if (ch.execKind === "v2") {
+    check(st.hotExecutor && !same(st.hotExecutor, CFG.treasury), "Refused: Base hotExecutor equals treasury EOA; handover would clear hotExecutor");
+  }
+  if (same(st.owner, CFG.multicall.address) || same(st.pendingOwner, CFG.multicall.address)) {
+    logLine(`[${ch.name}] Ownership handover already started or finished.`, "ok");
+    return;
+  }
+  check(same(st.owner, CFG.treasury), `Executor owner is ${st.owner}, expected treasury ${CFG.treasury}`);
+  const data = encodeTransferOwnership(CFG.multicall.address);
+  const sim = await ethCall(ch.executor, data, CFG.treasury);
+  check(sim === "0x", `transferOwnership simulation returned unexpected output: ${sim}`);
+  await sendChecked(ch, { to: ch.executor, data, value: "0x0" }, "transferOwnership(OwnerMulticall)");
+  await refreshActive(false);
+}
+
+async function doStep3() {
+  const ch = getChain();
+  await guard(ch);
+  await refreshActive(false);
+  const st = live[ch.key];
+  check(st, "Chain state discarded after network or account change; retry.");
+  check(st.mcDeployed && st.mcHashOk && st.mcCtrlOk, "OwnerMulticall is not deployed and verified");
+  check(same(st.treasury, CFG.treasury), "Executor TREASURY() mismatch");
+  const isOwner = same(st.owner, CFG.multicall.address);
+  const isPending = same(st.pendingOwner, CFG.multicall.address);
+  check(isOwner || isPending, "Run Step 2 (transferOwnership) first");
+  if (isPending && ch.execKind === "v2") {
+    check(st.hotExecutor && !same(st.hotExecutor, CFG.treasury), "Refused: Base hotExecutor equals treasury EOA");
+  }
+  const pools = pendingSelectedPools(ch);
+  const calls = [];
+  if (isPending) calls.push({ target: ch.executor, value: 0n, data: SEL.acceptOwnership });
+  for (const p of pools) calls.push({ target: ch.executor, value: 0n, data: encodePoolCall(ch, p) });
+  check(calls.length > 0, "No pending pools selected and ownership already accepted");
+  const data = encodeExec(calls);
+  const sim = await ethCall(CFG.multicall.address, data, CFG.treasury);
+  check(sim && sim.startsWith("0x") && sim.length >= 66, `Batch simulation returned unexpected output: ${sim}`);
+  const label = `exec(${isPending ? "acceptOwnership + " : ""}${pools.length} pool${pools.length === 1 ? "" : "s"})`;
+  await sendChecked(ch, { to: CFG.multicall.address, data, value: "0x0" }, label);
+  await refreshActive(false);
+}
+
+async function doRollback1() {
+  const ch = getChain();
+  await guard(ch);
+  await refreshActive(false);
+  const st = live[ch.key];
+  check(st, "Chain state discarded after network or account change; retry.");
+  check(st.mcDeployed && st.mcHashOk && st.mcCtrlOk && same(st.owner, CFG.multicall.address), "OwnerMulticall is not current owner");
+  const data = encodeExec([{ target: ch.executor, value: 0n, data: encodeTransferOwnership(CFG.treasury) }]);
+  await ethCall(CFG.multicall.address, data, CFG.treasury);
+  await sendChecked(ch, { to: CFG.multicall.address, data, value: "0x0" }, "Rollback R1: exec([transferOwnership(EOA)])");
+  await refreshActive(false);
+}
+
+async function doRollback2() {
+  const ch = getChain();
+  await guard(ch);
+  await refreshActive(false);
+  const st = live[ch.key];
+  check(st, "Chain state discarded after network or account change; retry.");
+  check(same(st.pendingOwner, CFG.treasury), "Treasury EOA is not pendingOwner");
+  await ethCall(ch.executor, SEL.acceptOwnership, CFG.treasury);
+  await sendChecked(ch, { to: ch.executor, data: SEL.acceptOwnership, value: "0x0" }, "Rollback R2: acceptOwnership()");
+  await refreshActive(false);
+}
+
+function setPill(el, text, cls) { el.textContent = text; el.className = "pill " + cls; }
+function kvAdd(container, k, v, href, cls) {
+  const kd = document.createElement("div"); kd.className = "k"; kd.textContent = k;
+  const vd = document.createElement("div"); vd.className = "mono" + (cls ? " " + cls : "");
+  if (href) {
+    const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = v;
+    vd.appendChild(a);
+  } else {
+    vd.textContent = v;
+  }
+  container.appendChild(kd); container.appendChild(vd);
+}
+
+function render() {
+  $("hdr-treasury").textContent = CFG.treasury;
+  $("hdr-mc").textContent = CFG.multicall.address;
+  $("hdr-commit").textContent = CFG.multicall.commit.slice(0, 10);
+
+  const tabs = $("tabs");
+  tabs.textContent = "";
+  for (const ch of CFG.chains) {
+    const b = document.createElement("button");
+    b.className = "tab" + (ch.key === activeKey ? " active" : "");
+    b.textContent = `${ch.name} (${ch.chainId})`;
+    b.disabled = busy;
+    b.onclick = () => {
+      activeKey = ch.key;
+      render();
+      if (connectedAcct) runLocked(() => refreshActive(true));
+    };
+    tabs.appendChild(b);
+  }
+
+  const ch = getChain();
+  const st = live[ch.key];
+  $("chain-title").textContent = `${ch.name} · Executor (${ch.execKind.toUpperCase()})`;
+  $("chain-banner").textContent = ch.banner;
+
+  const kv = $("chain-kv");
+  kv.textContent = "";
+  kvAdd(kv, "Executor", ch.executor, ch.explorerAddr + ch.executor);
+  kvAdd(kv, "OwnerMulticall (CREATE2)", CFG.multicall.address, ch.explorerAddr + CFG.multicall.address);
+  kvAdd(kv, "Tracked token headroom", ch.tokenCapNote);
+  if (!st) {
+    setPill($("chain-badge"), connectedAcct ? `Switch to ${ch.name} (click tab or Refresh)` : "Not connected", "muted");
+    setPill($("st1"), "—", "muted"); setPill($("st2"), "—", "muted"); setPill($("st3"), "—", "muted");
+    $("btn-step1").disabled = true; $("btn-step2").disabled = true; $("btn-step3").disabled = true;
+    $("btn-rb1").disabled = true; $("btn-rb2").disabled = true;
+  } else {
+    const treasOk = same(st.treasury, CFG.treasury);
+    const mcOk = st.mcDeployed && st.mcHashOk && st.mcCtrlOk;
+    const isOwner = same(st.owner, CFG.multicall.address);
+    const isPending = same(st.pendingOwner, CFG.multicall.address);
+    const hotOk = ch.execKind !== "v2" || (st.hotExecutor && !same(st.hotExecutor, CFG.treasury));
+    kvAdd(kv, "Current owner()", st.owner, ch.explorerAddr + st.owner, isOwner ? "ok" : "");
+    kvAdd(kv, "pendingOwner()", st.pendingOwner, st.pendingOwner !== ZERO_ADDR ? ch.explorerAddr + st.pendingOwner : null, isPending ? "warn" : "");
+    kvAdd(kv, "TREASURY()", st.treasury + (treasOk ? " (MATCH)" : " (MISMATCH!)"), null, treasOk ? "ok" : "err");
+    if (ch.execKind === "v2") kvAdd(kv, "hotExecutor()", st.hotExecutor + (hotOk ? " (distinct from EOA)" : " (EQUALS EOA!)"), null, hotOk ? "ok" : "err");
+    kvAdd(kv, "paused()", String(st.paused), null, st.paused ? "warn" : "ok");
+    kvAdd(kv, "OwnerMulticall status", st.mcDeployed ? `${st.mcCodeLen} B · hash=${st.mcHashOk ? "MATCH" : "MISMATCH"} · controller=${st.mcCtrlOk ? "MATCH" : "MISMATCH"}` : "Not deployed yet", null, mcOk ? "ok" : (st.mcDeployed ? "err" : "warn"));
+
+    setPill($("chain-badge"), treasOk && hotOk ? (isOwner ? "Ready · 1-sig batch mode" : "Setup needed (2 one-time steps)") : "SAFETY MISMATCH", treasOk && hotOk ? (isOwner ? "ok" : "warn") : "err");
+    setPill($("st1"), mcOk ? "DONE" : (st.mcDeployed ? "MISMATCH" : "PENDING"), mcOk ? "ok" : (st.mcDeployed ? "err" : "warn"));
+    setPill($("st2"), isOwner ? "DONE" : (isPending ? "PENDING ACCEPT" : "PENDING"), isOwner ? "ok" : "warn");
+    const pendPools = pendingSelectedPools(ch);
+    const totalCalls = (isPending ? 1 : 0) + pendPools.length;
+    setPill($("st3"), (isOwner || isPending) ? (totalCalls ? `${totalCalls} CALLS` : "ALL DONE") : "WAIT STEP 2", (isOwner || isPending) ? (totalCalls ? "warn" : "ok") : "muted");
+    $("step3-desc").textContent = isPending
+      ? `One atomic tx: acceptOwnership() + ${pendPools.length} pool approval${pendPools.length === 1 ? "" : "s"} (${totalCalls} calls total). Simulated via eth_call before prompting.`
+      : `One atomic tx: ${pendPools.length} pool approval${pendPools.length === 1 ? "" : "s"} (already-approved pools skipped). Simulated via eth_call before prompting.`;
+    $("btn-step1").disabled = busy || mcOk || !st.hasCreate2 || !treasOk || st.mcDeployed;
+    $("btn-step2").disabled = busy || !mcOk || isOwner || isPending || !same(st.owner, CFG.treasury) || !treasOk || !hotOk;
+    $("btn-step3").disabled = busy || !mcOk || !(isOwner || isPending) || totalCalls === 0 || !treasOk || !hotOk;
+    $("btn-rb1").disabled = busy || !mcOk || !isOwner || same(st.pendingOwner, CFG.treasury);
+    $("btn-rb2").disabled = busy || !same(st.pendingOwner, CFG.treasury);
+  }
+
+  const pendCount = pendingSelectedPools(ch).length;
+  $("sel-count").textContent = String(pendCount);
+
+  const tbody = $("pool-rows");
+  tbody.textContent = "";
+  for (const p of ch.pools) {
+    const a = p.address.toLowerCase();
+    const ps = st ? st.poolState[a] : null;
+    const tr = document.createElement("tr");
+    const tdCb = document.createElement("td");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = selected[ch.key].has(a);
+    cb.disabled = busy || !!(ps && (ps.approved || ps.blacklisted || ps.slotConflict));
+    cb.onchange = () => { if (cb.checked) selected[ch.key].add(a); else selected[ch.key].delete(a); render(); };
+    tdCb.appendChild(cb); tr.appendChild(tdCb);
+
+    const cells = [ch.execKind === "v2" ? `slot ${p.slot}` : `#${p.id}`, p.venue, p.pair, p.feeBp, p.depth, p.vol];
+    for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }
+
+    const tdSt = document.createElement("td");
+    const pill = document.createElement("span");
+    if (!ps) setPill(pill, "—", "muted");
+    else if (ps.blacklisted) setPill(pill, "BLACKLISTED", "err");
+    else if (ps.approved) setPill(pill, ps.registeredSlot !== null ? `APPROVED (slot ${ps.registeredSlot})` : "APPROVED", "ok");
+    else if (ps.slotConflict) setPill(pill, "SLOT OCCUPIED", "err");
+    else setPill(pill, "UNAPPROVED", "warn");
+    tdSt.appendChild(pill); tr.appendChild(tdSt);
+
+    const tdA = document.createElement("td"); tdA.className = "mono";
+    const link = document.createElement("a"); link.href = ch.explorerAddr + p.address; link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.textContent = p.address.slice(0, 10) + "…" + p.address.slice(-6);
+    link.title = p.address;
+    tdA.appendChild(link); tr.appendChild(tdA);
+
+    const tdN = document.createElement("td"); tdN.style.color = "var(--muted)"; tdN.textContent = p.note; tr.appendChild(tdN);
+    tbody.appendChild(tr);
+  }
+}
+
+$("btn-connect").onclick = connect;
+$("btn-refresh").onclick = () => runLocked(() => refreshActive(true));
+$("btn-step1").onclick = () => runLocked(doStep1);
+$("btn-step2").onclick = () => runLocked(doStep2);
+$("btn-step3").onclick = () => runLocked(doStep3);
+$("btn-rb1").onclick = () => runLocked(doRollback1);
+$("btn-rb2").onclick = () => runLocked(doRollback2);
+$("btn-sel-def").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(ch.pools.filter(p => p.defaultOn).map(p => p.address.toLowerCase())); render(); };
+$("btn-sel-all").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(ch.pools.map(p => p.address.toLowerCase())); render(); };
+$("btn-sel-none").onclick = () => { const ch = getChain(); selected[ch.key] = new Set(); render(); };
+$("btn-copy-log").onclick = () => navigator.clipboard?.writeText($("log").innerText);
+
+render();
+</script>
+</body>
+</html>
