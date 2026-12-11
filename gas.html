@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https:;">
+<meta name="referrer" content="no-referrer">
+<title>Signer Gas Top-Up Console</title>
+<style>
+:root {
+  --bg: #0b0f17;
+  --panel: #111827;
+  --panel-2: #0f1623;
+  --border: #1f2937;
+  --border-hi: #334155;
+  --text: #e5e7eb;
+  --muted: #94a3b8;
+  --ok: #10b981;
+  --ok-bg: rgba(16, 185, 129, 0.12);
+  --warn: #f59e0b;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --bad: #ef4444;
+  --bad-bg: rgba(239, 68, 68, 0.14);
+  --accent: #2563eb;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.wrap {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.sub {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.wallet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hi);
+  background: var(--panel);
+  font-size: 12px;
+  color: var(--text);
+  font-family: var(--mono);
+}
+.pill.ok { border-color: rgba(16,185,129,0.45); background: var(--ok-bg); color: #6ee7b7; }
+.pill.warn { border-color: rgba(245,158,11,0.5); background: var(--warn-bg); color: #fcd34d; }
+.pill.bad { border-color: rgba(239,68,68,0.5); background: var(--bad-bg); color: #fca5a5; }
+button {
+  cursor: pointer;
+  font: inherit;
+  border-radius: 8px;
+  border: 1px solid var(--border-hi);
+  background: #1e293b;
+  color: var(--text);
+  padding: 7px 13px;
+  font-weight: 550;
+  transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+}
+button:hover:not(:disabled) { background: #273449; border-color: #475569; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+button.primary:hover:not(:disabled) { filter: brightness(1.1); }
+button.danger-ghost {
+  background: transparent;
+  border-color: var(--border-hi);
+  color: var(--muted);
+}
+button.small {
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+@media (max-width: 680px) {
+  .tabs { grid-template-columns: 1fr; }
+}
+.tab {
+  text-align: left;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.tab.active {
+  border-color: var(--tab-accent, var(--accent));
+  box-shadow: inset 0 0 0 1px var(--tab-accent, var(--accent));
+  background: #141d2e;
+}
+.tab-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.tab-cid {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.tab-badge {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #fcd34d;
+}
+.card {
+  margin-top: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.card-title {
+  font-size: 16px;
+  font-weight: 650;
+}
+.card-desc {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 3px;
+  max-width: 720px;
+}
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-hi);
+  text-align: left;
+}
+.preset-btn.selected {
+  border-color: var(--accent);
+  background: rgba(37, 99, 235, 0.16);
+}
+.preset-note {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.tbl-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+tr:last-child td { border-bottom: none; }
+th {
+  background: var(--panel-2);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+td.num, th.num { text-align: right; font-family: var(--mono); }
+.addr-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+a {
+  color: #93c5fd;
+  text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+.status-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.status-tag.ok { background: var(--ok-bg); color: #6ee7b7; }
+.status-tag.warn { background: var(--warn-bg); color: #fcd34d; }
+.status-tag.bad { background: var(--bad-bg); color: #fca5a5; }
+.amt-input {
+  width: 124px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hi);
+  background: #090d14;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: right;
+}
+.amt-input:focus { outline: none; border-color: var(--accent); }
+.amt-input.invalid { border-color: var(--bad); background: rgba(239,68,68,0.1); }
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.totals {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.totals .muted {
+  color: var(--muted);
+  font-size: 12px;
+  font-family: var(--sans);
+  display: block;
+}
+.btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.banner {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hi);
+  background: var(--panel-2);
+  font-size: 13px;
+  word-break: break-word;
+}
+.banner.warn { border-color: rgba(245,158,11,0.5); background: var(--warn-bg); color: #fde68a; }
+.banner.bad { border-color: rgba(239,68,68,0.5); background: var(--bad-bg); color: #fecaca; }
+.banner.ok { border-color: rgba(16,185,129,0.5); background: var(--ok-bg); color: #a7f3d0; }
+.confirm-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: #0d1628;
+}
+.confirm-title {
+  font-weight: 650;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.kv {
+  display: grid;
+  grid-template-columns: 165px minmax(0, 1fr);
+  gap: 4px 10px;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.kv .k { color: var(--muted); }
+.kv .v { font-family: var(--mono); word-break: break-all; }
+.tx-list {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tx-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+footer {
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.mono { font-family: var(--mono); }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Signer Gas Top-Up Console</h1>
+      <div class="sub">Direct transfer (1 recipient) or Multicall3 aggregate3Value (2+ recipients) &middot; allowlisted EOAs only</div>
+    </div>
+    <div class="wallet-bar">
+      <span id="walletPill" class="pill">Wallet: disconnected</span>
+      <span id="netPill" class="pill hidden"></span>
+      <button id="connectBtn" class="primary" type="button">Connect Rabby</button>
+    </div>
+  </header>
+
+  <div id="tabs" class="tabs" role="tablist"></div>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <div id="chainTitle" class="card-title"></div>
+        <div id="chainDesc" class="card-desc"></div>
+      </div>
+      <div class="btn-group">
+        <button id="refreshBtn" type="button">Refresh balances</button>
+        <button id="switchBtn" type="button" class="hidden">Switch network</button>
+      </div>
+    </div>
+
+    <div id="metaRow" class="meta-row"></div>
+    <div id="presets" class="presets"></div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Signer</th>
+            <th>Address</th>
+            <th class="num">Current</th>
+            <th class="num">Floor</th>
+            <th>Status</th>
+            <th class="num">Send amount</th>
+            <th class="num">Projected</th>
+          </tr>
+        </thead>
+        <tbody id="signerBody"></tbody>
+      </table>
+    </div>
+
+    <div class="action-bar">
+      <div id="totals" class="totals"></div>
+      <div class="btn-group">
+        <button id="clearBtn" type="button" class="danger-ghost">Zero all</button>
+        <button id="reviewBtn" type="button" class="primary">Verify &amp; review tx</button>
+      </div>
+    </div>
+
+    <div id="walletNotice" class="banner hidden"></div>
+    <div id="statusBanner" class="banner hidden"></div>
+    <div id="confirmBox" class="confirm-box hidden"></div>
+  </section>
+
+  <section id="txSection" class="card hidden">
+    <div class="card-title" style="font-size:14px;">Submitted transactions</div>
+    <div id="txList" class="tx-list"></div>
+  </section>
+
+  <footer>
+    <div>Multicall3: <span id="mc3Footer" class="mono"></span> (checked on-chain for exact code length before broadcast; selector <span class="mono">0x174dea71</span>, <span class="mono">allowFailure=false</span>, empty calldata per leg).</div>
+    <div>Standard native gas transfers only: no token approvals, no contract ownership calls, and no EIP-7702 delegations. Any funded EOA on the selected chain can submit top-ups. Embedded balance snapshot taken <span id="snapFooter" class="mono"></span> UTC; live values refresh via public RPC or your connected wallet.</div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const CFG = Object.freeze({"version":1,"snapshotUtc":"2026-12-11 18:55:00","multicall3":"0xcA11bde05977b3631167028862bE2a173976CA11","multicall3CodeHexLen":7618,"selector":"0x174dea71","referenceWallet":"0xf64C86a778B4A398a0e08565e2A77C91c88cE895","chains":[{"key":"base","name":"Base","shortName":"Base","chainId":8453,"chainIdHex":"0x2105","symbol":"ETH","rpcUrls":["https://base-rpc.publicnode.com","https://mainnet.base.org"],"explorerTx":"https://basescan.org/tx/","explorerAddr":"https://basescan.org/address/","accent":"#2563eb","floorStr":"0.010000","floorWei":"10000000000000000","maxPerRecipientStr":"2","maxTotalStr":"5","badge":"8 lanes below 0.01 ETH floor","summary":"All eight secondary lanes sit slightly below the 0.010000 ETH boot floor. The first preset fits a small wallet balance and clears the floor in one signature; the larger presets add multi-day runway.","signers":[{"id":"L0","label":"Primary (L0)","address":"0xEef98b500614dfC87B3ce83ef09dbF8d1d15376E","floorWei":"10000000000000000","snapshotWei":"89479025345903726"},{"id":"L1","label":"Lane 1","address":"0xF008F33c516478e1e52Da1BBb7951f918cDb93A4","floorWei":"10000000000000000","snapshotWei":"9908741779005700"},{"id":"L2","label":"Lane 2","address":"0x4815b51736597b37f272421fE458022664987517","floorWei":"10000000000000000","snapshotWei":"9995578469902622"},{"id":"L3","label":"Lane 3","address":"0x10434D6715672abB5DDc8E09C977722Ca2456029","floorWei":"10000000000000000","snapshotWei":"9923238140645940"},{"id":"L4","label":"Lane 4","address":"0x1aA661d444B5940C155cc08d5Da8fe7d2d519EC6","floorWei":"10000000000000000","snapshotWei":"9982681418892617"},{"id":"L5","label":"Lane 5","address":"0x4adF7B5cD349313A75254b4c18075e3dd422C2A1","floorWei":"10000000000000000","snapshotWei":"9999590406477244"},{"id":"L6","label":"Lane 6","address":"0x64929DFF1C2EEeFf41bE49F444431Dc5576BD668","floorWei":"10000000000000000","snapshotWei":"9993246444001909"},{"id":"L7","label":"Lane 7","address":"0x23DCBa32B64be7fE20DA27c6d3BC897C6377b614","floorWei":"10000000000000000","snapshotWei":"9958681795584677"},{"id":"L8","label":"Lane 8","address":"0x71036A6825a9Fd834d41Ea3914F5F7e597051a52","floorWei":"10000000000000000","snapshotWei":"9998937100899097"}],"presets":[{"id":"base-unblock","label":"Clear floor now (0.006 ETH)","note":"+0.00075 ETH to L1-L8 (fits ~0.0076 ETH balance)","amounts":{"L1":"0.00075","L2":"0.00075","L3":"0.00075","L4":"0.00075","L5":"0.00075","L6":"0.00075","L7":"0.00075","L8":"0.00075"},"totalWei":"6000000000000000","recipientCount":8,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"d78e761731724f1eb8deec0fbb6109cc41d4e5d952b99c658aa9552776ab2c0b"},{"id":"base-lanes-01","label":"L1-L8 buffer (0.080 ETH)","note":"+0.010 ETH to L1-L8 (~0.020 ETH each)","amounts":{"L1":"0.01","L2":"0.01","L3":"0.01","L4":"0.01","L5":"0.01","L6":"0.01","L7":"0.01","L8":"0.01"},"totalWei":"80000000000000000","recipientCount":8,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"971edaffdb05cb80c528f92a36d8f0e1c9346e063357aca2fa4523e50eb3a444"},{"id":"base-all-18","label":"All 9 lanes (0.180 ETH)","note":"L0 +0.100 ETH, L1-L8 +0.010 ETH","amounts":{"L0":"0.1","L1":"0.01","L2":"0.01","L3":"0.01","L4":"0.01","L5":"0.01","L6":"0.01","L7":"0.01","L8":"0.01"},"totalWei":"180000000000000000","recipientCount":9,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"9000727a5e2d15b6fe02ceaff64f59079b55f10e12b1f1f8756960dc6be78619"},{"id":"base-all-36","label":"Deep 9 lanes (0.360 ETH)","note":"L0 +0.200 ETH, L1-L8 +0.020 ETH","amounts":{"L0":"0.2","L1":"0.02","L2":"0.02","L3":"0.02","L4":"0.02","L5":"0.02","L6":"0.02","L7":"0.02","L8":"0.02"},"totalWei":"360000000000000000","recipientCount":9,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"77c3582ad33364dc621415f608f339fd4c7bbb4eae70075b131a03a233f48767"}],"defaultPreset":"base-unblock","maxPerRecipientWei":"2000000000000000000","maxTotalWei":"5000000000000000000"},{"key":"arbitrum","name":"Arbitrum One","shortName":"Arbitrum","chainId":42161,"chainIdHex":"0xa4b1","symbol":"ETH","rpcUrls":["https://arbitrum-one-rpc.publicnode.com","https://arb1.arbitrum.io/rpc"],"explorerTx":"https://arbiscan.io/tx/","explorerAddr":"https://arbiscan.io/address/","accent":"#0284c7","floorStr":"0.008000","floorWei":"8000000000000000","maxPerRecipientStr":"2","maxTotalStr":"5","badge":"Primary low (~0.0139 ETH)","summary":"Direct native ETH transfer to the single active Arbitrum signer (floor 0.008000 ETH). Any funded wallet on Arbitrum One can execute this top-up.","signers":[{"id":"L0","label":"Primary (L0)","address":"0x9Cb6cBce7E80eCdD73cF58d9B2390732e440b57f","floorWei":"8000000000000000","snapshotWei":"13929060852286998"}],"presets":[{"id":"arb-05","label":"+0.050 ETH (Recommended)","note":"Multi-day runway; send from a funded wallet","amounts":{"L0":"0.05"},"totalWei":"50000000000000000","recipientCount":1,"expectedTo":"0x9Cb6cBce7E80eCdD73cF58d9B2390732e440b57f","expectedDataSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},{"id":"arb-03","label":"+0.030 ETH","note":"Short runway top-up","amounts":{"L0":"0.03"},"totalWei":"30000000000000000","recipientCount":1,"expectedTo":"0x9Cb6cBce7E80eCdD73cF58d9B2390732e440b57f","expectedDataSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},{"id":"arb-10","label":"+0.100 ETH","note":"Extended runway top-up","amounts":{"L0":"0.1"},"totalWei":"100000000000000000","recipientCount":1,"expectedTo":"0x9Cb6cBce7E80eCdD73cF58d9B2390732e440b57f","expectedDataSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},{"id":"arb-20","label":"+0.200 ETH","note":"Deep runway top-up","amounts":{"L0":"0.2"},"totalWei":"200000000000000000","recipientCount":1,"expectedTo":"0x9Cb6cBce7E80eCdD73cF58d9B2390732e440b57f","expectedDataSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},{"id":"arb-002","label":"+0.002 ETH (Emergency)","note":"Fits ~0.0027 ETH balance for immediate headroom","amounts":{"L0":"0.002"},"totalWei":"2000000000000000","recipientCount":1,"expectedTo":"0x9Cb6cBce7E80eCdD73cF58d9B2390732e440b57f","expectedDataSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],"defaultPreset":"arb-05","maxPerRecipientWei":"2000000000000000000","maxTotalWei":"5000000000000000000"},{"key":"bsc","name":"BNB Smart Chain","shortName":"BSC","chainId":56,"chainIdHex":"0x38","symbol":"BNB","rpcUrls":["https://bsc-rpc.publicnode.com","https://bsc-dataseed.binance.org"],"explorerTx":"https://bscscan.com/tx/","explorerAddr":"https://bscscan.com/address/","accent":"#d97706","floorStr":"0.005000","floorWei":"5000000000000000","maxPerRecipientStr":"5","maxTotalStr":"10","badge":"L2 \u0026 L6 at 0.005 BNB floor","summary":"Lanes 2 and 6 sit right on the 0.005000 BNB skip floor and Primary (L0) is around 0.0746 BNB. The first two presets fit inside ~0.0834 BNB in a single signature.","signers":[{"id":"L0","label":"Primary (L0)","address":"0xd5d641cbA44CDd9C8754ac6d4D9E936A8219Fcf0","floorWei":"5000000000000000","snapshotWei":"74645694517635295"},{"id":"L1","label":"Lane 1","address":"0xC9dBEdf90aBcd8C46501C9FA2230a14b2c5dA4b1","floorWei":"5000000000000000","snapshotWei":"44681543054362368"},{"id":"L2","label":"Lane 2","address":"0x15a3A4F37B9866bF7Df61Eb2148Db3f7c5751100","floorWei":"5000000000000000","snapshotWei":"5011819650000000"},{"id":"L3","label":"Lane 3","address":"0x31a32D5641f023CBDB1A89c01C234F4B87e11B81","floorWei":"5000000000000000","snapshotWei":"45074098111668906"},{"id":"L4","label":"Lane 4","address":"0xed1Ce30A3a213222c5e4A1b43Ed7bD2D5078b109","floorWei":"5000000000000000","snapshotWei":"48917236224197551"},{"id":"L5","label":"Lane 5","address":"0x93a2501077DcACb9B01Ba65A31Cb918e0BfDfE39","floorWei":"5000000000000000","snapshotWei":"22015808049723242"},{"id":"L6","label":"Lane 6","address":"0xE966d261a63069c35D7887724744f9B637Dc7421","floorWei":"5000000000000000","snapshotWei":"5011733000000000"},{"id":"L7","label":"Lane 7","address":"0x047A9Ab867bD8E869f0be42CC9Bed8b2e7a8B309","floorWei":"5000000000000000","snapshotWei":"27855510766976125"},{"id":"L8","label":"Lane 8","address":"0x2a4F9ab0CF6700FaA3C5ef9396425805e038fCd8","floorWei":"5000000000000000","snapshotWei":"30677295809656034"}],"presets":[{"id":"bsc-l2-l6-07","label":"Refill L2 \u0026 L6 now (0.070 BNB)","note":"L2 +0.035, L6 +0.035 BNB (fits ~0.0834 BNB balance)","amounts":{"L2":"0.035","L6":"0.035"},"totalWei":"70000000000000000","recipientCount":2,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"20ee0a7c6cac0305e0090db0cf7d71f7c45b0754c8891d41d31c0ab981d15841"},{"id":"bsc-bal-08","label":"L0 + L2 + L6 now (0.080 BNB)","note":"L0 +0.030, L2 +0.025, L6 +0.025 BNB (fits ~0.0834 BNB)","amounts":{"L0":"0.03","L2":"0.025","L6":"0.025"},"totalWei":"80000000000000000","recipientCount":3,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"a50e1aa3ce1225475219deb0bc92c0807fb9a285901ab339bf0a3506d151e824"},{"id":"bsc-runway-20","label":"Full runway (0.200 BNB)","note":"L0 +0.100, L2 +0.050, L6 +0.050 BNB","amounts":{"L0":"0.1","L2":"0.05","L6":"0.05"},"totalWei":"200000000000000000","recipientCount":3,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"84922d6a77a27fe12b02fec3afc22271908109ed51b266d60c90653702fa30f2"},{"id":"bsc-all-38","label":"All 9 lanes (0.380 BNB)","note":"L0 +0.140 BNB, L1-L8 +0.030 BNB","amounts":{"L0":"0.14","L1":"0.03","L2":"0.03","L3":"0.03","L4":"0.03","L5":"0.03","L6":"0.03","L7":"0.03","L8":"0.03"},"totalWei":"380000000000000000","recipientCount":9,"expectedTo":"0xcA11bde05977b3631167028862bE2a173976CA11","expectedDataSha256":"1133dccd5865753509c7398572946fed656d14c25feaec16a4a55513f7705d83"}],"defaultPreset":"bsc-l2-l6-07","maxPerRecipientWei":"5000000000000000000","maxTotalWei":"10000000000000000000"}]});
+for (const ch of CFG.chains) {
+  Object.freeze(ch.rpcUrls);
+  for (const s of ch.signers) Object.freeze(s);
+  Object.freeze(ch.signers);
+  for (const p of ch.presets) {
+    Object.freeze(p.amounts);
+    Object.freeze(p);
+  }
+  Object.freeze(ch.presets);
+  Object.freeze(ch);
+}
+Object.freeze(CFG.chains);
+
+const CHAIN_BY_KEY = Object.freeze(Object.fromEntries(CFG.chains.map((c) => [c.key, c])));
+const WEI_DEC = 1000000000000000000n;
+const ZERO_WORD = "0".repeat(64);
+const SELECTOR = CFG.selector.toLowerCase();
+
+const state = {
+  activeKey: CFG.chains[0].key,
+  account: null,
+  walletChainHex: null,
+  busy: false,
+  sending: false,
+  pendingRefresh: false,
+  refreshGen: 0,
+  armGen: 0,
+  drafts: {},
+  live: {},
+  armed: null,
+  banner: null,
+  txHistory: {},
+};
+
+for (const ch of CFG.chains) {
+  const def = ch.presets.find((p) => p.id === ch.defaultPreset) || ch.presets[0];
+  state.drafts[ch.key] = {};
+  for (const s of ch.signers) {
+    state.drafts[ch.key][s.id] = def.amounts[s.id] || "";
+  }
+  state.live[ch.key] = {
+    source: "snapshot",
+    balances: Object.fromEntries(ch.signers.map((s) => [s.id, BigInt(s.snapshotWei)])),
+    walletWei: null,
+    refWalletWei: null,
+    blockNum: null,
+    gasPriceWei: null,
+    error: null,
+  };
+  state.txHistory[ch.key] = [];
+}
+
+function normHex(h) {
+  if (typeof h !== "string" || !/^0x[0-9a-fA-F]+$/.test(h)) {
+    throw new Error("Invalid hex value: " + String(h));
+  }
+  return "0x" + h.slice(2).toLowerCase();
+}
+
+function normChainHex(h) {
+  return "0x" + BigInt(normHex(h)).toString(16);
+}
+
+function pad64(n) {
+  if (typeof n !== "bigint" || n < 0n) throw new Error("Negative uint256");
+  const h = n.toString(16);
+  if (h.length > 64) throw new Error("uint256 overflow");
+  return h.padStart(64, "0");
+}
+
+function parseDecimalToWei(raw) {
+  const s = String(raw ?? "").trim();
+  if (s === "") return { ok: true, wei: 0n, empty: true };
+  if (!/^(?:(?:\d+(?:\.\d{0,18})?)|(?:\.\d{1,18}))$/.test(s)) {
+    return { ok: false, error: "Enter a non-negative number with at most 18 decimals." };
+  }
+  const parts = s.split(".");
+  const whole = parts[0] === "" ? "0" : parts[0];
+  const frac = (parts[1] || "").padEnd(18, "0");
+  return { ok: true, wei: BigInt(whole) * WEI_DEC + BigInt(frac), empty: false };
+}
+
+function formatWei(wei, dp = 6) {
+  if (typeof wei !== "bigint") return "--";
+  const neg = wei < 0n;
+  const v = neg ? -wei : wei;
+  const scale = 10n ** BigInt(18 - dp);
+  const trunc = v / scale;
+  const div = 10n ** BigInt(dp);
+  const whole = trunc / div;
+  const frac = (trunc % div).toString().padStart(dp, "0");
+  return (neg ? "-" : "") + whole.toString() + "." + frac;
+}
+
+function formatGwei(wei) {
+  if (typeof wei !== "bigint") return "--";
+  const scaled = wei / 100000n;
+  const whole = scaled / 10000n;
+  const frac = (scaled % 10000n).toString().padStart(4, "0");
+  return whole.toString() + "." + frac + " gwei";
+}
+
+function shortAddr(a) {
+  return a.slice(0, 6) + "..." + a.slice(-4);
+}
+
+function encodeAggregate3Value(items, allowlistSet) {
+  if (!Array.isArray(items) || items.length < 2) {
+    throw new Error("Multicall batch requires at least 2 recipients.");
+  }
+  const seen = new Set();
+  const n = BigInt(items.length);
+  const headBytes = 32n * n;
+  const parts = [SELECTOR.slice(2), pad64(32n), pad64(n)];
+  for (let i = 0n; i < n; i++) {
+    parts.push(pad64(headBytes + i * 160n));
+  }
+  let total = 0n;
+  for (const it of items) {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(it.address)) throw new Error("Malformed recipient address.");
+    if (!allowlistSet.has(it.address)) throw new Error("Recipient not in frozen allowlist: " + it.address);
+    const low = it.address.slice(2).toLowerCase();
+    if (seen.has(low)) throw new Error("Duplicate recipient: " + it.address);
+    seen.add(low);
+    if (typeof it.wei !== "bigint" || it.wei <= 0n) throw new Error("Recipient value must be > 0.");
+    total += it.wei;
+    parts.push("0".repeat(24) + low);
+    parts.push(ZERO_WORD);
+    parts.push(pad64(it.wei));
+    parts.push(pad64(128n));
+    parts.push(ZERO_WORD);
+  }
+  const data = "0x" + parts.join("");
+  decodeAndVerifyAggregate3Value(data, items, total, allowlistSet);
+  return { data, totalWei: total };
+}
+
+function readWord(bodyHex, byteOffset) {
+  const start = byteOffset * 2;
+  const end = start + 64;
+  if (byteOffset < 0 || end > bodyHex.length) throw new Error("ABI decode out of bounds.");
+  return bodyHex.slice(start, end);
+}
+
+function decodeAndVerifyAggregate3Value(dataHex, expectedItems, expectedTotalWei, allowlistSet) {
+  if (typeof dataHex !== "string" || !dataHex.startsWith(SELECTOR)) {
+    throw new Error("ABI selector mismatch.");
+  }
+  const body = dataHex.slice(10);
+  if (!/^[0-9a-f]+$/.test(body) || body.length % 64 !== 0) {
+    throw new Error("ABI encoding alignment error.");
+  }
+  const expectedByteLen = 64 + 192 * expectedItems.length;
+  if (body.length !== expectedByteLen * 2) {
+    throw new Error("Unexpected calldata byte length.");
+  }
+  const arrOff = Number(BigInt("0x" + readWord(body, 0)));
+  if (arrOff !== 32) throw new Error("Unexpected array offset.");
+  const count = Number(BigInt("0x" + readWord(body, arrOff)));
+  if (count !== expectedItems.length) throw new Error("Encoded recipient count mismatch.");
+  const elemBase = arrOff + 32;
+  let sum = 0n;
+  const seen = new Set();
+  for (let i = 0; i < count; i++) {
+    const exp = expectedItems[i];
+    if (!allowlistSet.has(exp.address)) throw new Error("Allowlist assertion failed.");
+    const rel = Number(BigInt("0x" + readWord(body, elemBase + i * 32)));
+    if (rel !== count * 32 + i * 160) throw new Error("Unexpected tuple offset at leg " + i);
+    const tOff = elemBase + rel;
+    const wTarget = readWord(body, tOff);
+    const wAllowFail = readWord(body, tOff + 32);
+    const wVal = readWord(body, tOff + 64);
+    const wDataOff = readWord(body, tOff + 96);
+    const wDataLen = readWord(body, tOff + 128);
+    if (wTarget.slice(0, 24) !== "0".repeat(24)) throw new Error("Dirty address padding at leg " + i);
+    const gotLow = wTarget.slice(24);
+    if (gotLow !== exp.address.slice(2).toLowerCase()) throw new Error("Target mismatch at leg " + i);
+    if (seen.has(gotLow)) throw new Error("Duplicate decoded leg " + i);
+    seen.add(gotLow);
+    if (wAllowFail !== ZERO_WORD) throw new Error("allowFailure must be false at leg " + i);
+    const gotVal = BigInt("0x" + wVal);
+    if (gotVal !== exp.wei || gotVal <= 0n) throw new Error("Value mismatch at leg " + i);
+    if (BigInt("0x" + wDataOff) !== 128n) throw new Error("callData offset mismatch at leg " + i);
+    if (wDataLen !== ZERO_WORD) throw new Error("callData must be empty at leg " + i);
+    sum += gotVal;
+  }
+  if (sum !== expectedTotalWei) throw new Error("Decoded value sum mismatch.");
+}
+
+function buildPlan(chainKey) {
+  const ch = CHAIN_BY_KEY[chainKey];
+  const draft = state.drafts[chainKey];
+  const allowlist = new Set(ch.signers.map((s) => s.address));
+  const maxEach = BigInt(ch.maxPerRecipientWei);
+  const maxTot = BigInt(ch.maxTotalWei);
+  const items = [];
+  const invalidIds = new Set();
+  const errors = [];
+  let totalWei = 0n;
+  for (const s of ch.signers) {
+    const parsed = parseDecimalToWei(draft[s.id]);
+    if (!parsed.ok) {
+      invalidIds.add(s.id);
+      errors.push(s.label + ": " + parsed.error);
+      continue;
+    }
+    if (parsed.wei === 0n) continue;
+    if (parsed.wei > maxEach) {
+      invalidIds.add(s.id);
+      errors.push(s.label + " exceeds per-recipient cap of " + ch.maxPerRecipientStr + " " + ch.symbol + ".");
+      continue;
+    }
+    items.push({ id: s.id, label: s.label, address: s.address, wei: parsed.wei });
+    totalWei += parsed.wei;
+  }
+  if (totalWei > maxTot) {
+    errors.push("Total exceeds per-transaction cap of " + ch.maxTotalStr + " " + ch.symbol + ".");
+  }
+  if (errors.length > 0) {
+    return { ok: false, items, totalWei, invalidIds, error: errors[0], to: null, data: null, mode: null };
+  }
+  if (items.length === 0) {
+    return { ok: false, items, totalWei: 0n, invalidIds, error: "Set at least one non-zero recipient amount.", to: null, data: null, mode: null };
+  }
+  if (items.length === 1) {
+    const single = items[0];
+    if (!allowlist.has(single.address)) throw new Error("Recipient not allowlisted.");
+    return { ok: true, items, totalWei: single.wei, invalidIds, error: null, to: single.address, data: "0x", mode: "direct" };
+  }
+  const enc = encodeAggregate3Value(items, allowlist);
+  return { ok: true, items, totalWei: enc.totalWei, invalidIds, error: null, to: CFG.multicall3, data: enc.data, mode: "multicall3" };
+}
+
+function matchingPreset(chainKey, plan) {
+  const ch = CHAIN_BY_KEY[chainKey];
+  if (!plan.ok) return null;
+  for (const p of ch.presets) {
+    let same = true;
+    for (const s of ch.signers) {
+      const a = parseDecimalToWei(state.drafts[chainKey][s.id]);
+      const b = parseDecimalToWei(p.amounts[s.id] || "");
+      if (!a.ok || !b.ok || a.wei !== b.wei) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return p;
+  }
+  return null;
+}
+
+async function sha256HexFromTxData(dataHex) {
+  if (typeof crypto === "undefined" || !crypto.subtle) return null;
+  const hex = dataHex.slice(2);
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function fetchJsonRpcBatch(rpcUrls, calls) {
+  let lastErr = null;
+  for (const url of rpcUrls) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(calls),
+        signal: ctrl.signal,
+      });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const arr = await resp.json();
+      if (!Array.isArray(arr)) throw new Error("Non-array RPC batch response");
+      const map = {};
+      for (const row of arr) {
+        if (row.error) throw new Error(row.error.message || "RPC error");
+        map[row.id] = row.result;
+      }
+      return map;
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error("All RPC endpoints failed");
+}
+
+async function fetchJsonRpcSingle(rpcUrls, method, params) {
+  const map = await fetchJsonRpcBatch(rpcUrls, [{ jsonrpc: "2.0", id: 1, method, params }]);
+  return map[1];
+}
+
+function clearChildren(el) {
+  while (el.firstChild) el.removeChild(el.firstChild);
+}
+
+function el(tag, attrs, text) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") node.className = v;
+      else if (k === "rel") node.rel = v;
+      else if (k === "target") node.target = v;
+      else if (k === "href") node.href = v;
+      else if (k === "type") node.type = v;
+      else if (k === "value") node.value = v;
+      else if (k === "placeholder") node.placeholder = v;
+      else if (k === "inputmode") node.setAttribute("inputmode", v);
+      else if (k === "aria-label") node.setAttribute("aria-label", v);
+      else if (k === "role") node.setAttribute("role", v);
+      else if (k === "aria-selected") node.setAttribute("aria-selected", v);
+      else if (k === "disabled") node.disabled = Boolean(v);
+      else if (k.startsWith("data-")) node.setAttribute(k, v);
+    }
+  }
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+async function runLocked(fn) {
+  if (state.busy) return;
+  state.busy = true;
+  renderControlsState();
+  try {
+    await fn();
+  } finally {
+    state.busy = false;
+    render();
+    if (state.pendingRefresh && !state.sending) {
+      state.pendingRefresh = false;
+      queueRefresh();
+    }
+  }
+}
+
+function queueRefresh() {
+  if (state.busy) {
+    state.pendingRefresh = true;
+    return;
+  }
+  runLocked(() => refreshChain(state.activeKey));
+}
+
+function invalidateArmed() {
+  state.armed = null;
+  state.armGen++;
+}
+
+async function refreshChain(chainKey) {
+  const ch = CHAIN_BY_KEY[chainKey];
+  const gen = ++state.refreshGen;
+  const startAccount = state.account;
+  let startWalletChain = state.walletChainHex;
+  const useWallet = Boolean(
+    window.ethereum &&
+    startAccount &&
+    startWalletChain &&
+    normChainHex(startWalletChain) === ch.chainIdHex
+  );
+
+  try {
+    let balances = {};
+    let walletWei = null;
+    let refWalletWei = null;
+    let blockNum = null;
+    let gasPriceWei = null;
+    let source = "public RPC";
+
+    if (useWallet) {
+      const liveCid = normChainHex(await window.ethereum.request({ method: "eth_chainId" }));
+      if (liveCid !== ch.chainIdHex) {
+        state.walletChainHex = liveCid;
+        throw new Error("Network changed during read.");
+      }
+      const reqs = [
+        window.ethereum.request({ method: "eth_blockNumber" }),
+        window.ethereum.request({ method: "eth_gasPrice" }),
+        window.ethereum.request({ method: "eth_getBalance", params: [startAccount, "latest"] }),
+        window.ethereum.request({ method: "eth_getBalance", params: [CFG.referenceWallet, "latest"] }),
+        ...ch.signers.map((s) => window.ethereum.request({ method: "eth_getBalance", params: [s.address, "latest"] })),
+      ];
+      const vals = await Promise.all(reqs);
+      const afterCid = normChainHex(await window.ethereum.request({ method: "eth_chainId" }));
+      const accts = await window.ethereum.request({ method: "eth_accounts" });
+      const afterAcct = accts && accts[0] ? accts[0] : null;
+      if (
+        gen !== state.refreshGen ||
+        state.activeKey !== chainKey ||
+        afterCid !== ch.chainIdHex ||
+        (afterAcct || "").toLowerCase() !== startAccount.toLowerCase()
+      ) {
+        return;
+      }
+      blockNum = BigInt(normHex(vals[0]));
+      gasPriceWei = BigInt(normHex(vals[1]));
+      walletWei = BigInt(normHex(vals[2]));
+      refWalletWei = BigInt(normHex(vals[3]));
+      ch.signers.forEach((s, idx) => {
+        balances[s.id] = BigInt(normHex(vals[4 + idx]));
+      });
+      source = "wallet RPC";
+    } else {
+      const calls = [
+        { jsonrpc: "2.0", id: "cid", method: "eth_chainId", params: [] },
+        { jsonrpc: "2.0", id: "blk", method: "eth_blockNumber", params: [] },
+        { jsonrpc: "2.0", id: "gp", method: "eth_gasPrice", params: [] },
+        { jsonrpc: "2.0", id: "ref", method: "eth_getBalance", params: [CFG.referenceWallet, "latest"] },
+      ];
+      if (startAccount) {
+        calls.push({ jsonrpc: "2.0", id: "acct", method: "eth_getBalance", params: [startAccount, "latest"] });
+      }
+      ch.signers.forEach((s, idx) => {
+        calls.push({ jsonrpc: "2.0", id: "s" + idx, method: "eth_getBalance", params: [s.address, "latest"] });
+      });
+      const map = await fetchJsonRpcBatch(ch.rpcUrls, calls);
+      if (gen !== state.refreshGen || state.activeKey !== chainKey) return;
+      if (normChainHex(map.cid) !== ch.chainIdHex) {
+        throw new Error("Public RPC returned unexpected chain ID " + map.cid);
+      }
+      if ((state.account || "").toLowerCase() !== (startAccount || "").toLowerCase()) return;
+      blockNum = BigInt(normHex(map.blk));
+      gasPriceWei = BigInt(normHex(map.gp));
+      refWalletWei = BigInt(normHex(map.ref));
+      walletWei = startAccount ? BigInt(normHex(map.acct)) : null;
+      ch.signers.forEach((s, idx) => {
+        balances[s.id] = BigInt(normHex(map["s" + idx]));
+      });
+    }
+
+    state.live[chainKey] = {
+      source,
+      balances,
+      walletWei,
+      refWalletWei,
+      blockNum,
+      gasPriceWei,
+      error: null,
+    };
+  } catch (err) {
+    if (gen !== state.refreshGen || state.activeKey !== chainKey) return;
+    state.live[chainKey] = {
+      ...state.live[chainKey],
+      error: "Live refresh failed (" + (err && err.message ? err.message : String(err)) + "). Showing prior values.",
+    };
+  }
+}
+
+async function connectWallet() {
+  if (!window.ethereum) {
+    state.banner = { cls: "bad", text: "No injected wallet detected. Open this page in a browser with Rabby enabled." };
+    render();
+    return;
+  }
+  await runLocked(async () => {
+    invalidateArmed();
+    state.banner = null;
+    try {
+      const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
+      if (!accts || !accts[0]) throw new Error("No account returned by wallet.");
+      const cid = normChainHex(await window.ethereum.request({ method: "eth_chainId" }));
+      state.account = accts[0];
+      state.walletChainHex = cid;
+      await refreshChain(state.activeKey);
+    } catch (err) {
+      state.banner = { cls: "bad", text: "Wallet connect failed: " + (err && err.message ? err.message : String(err)) };
+    }
+  });
+}
+
+async function switchToActiveChain() {
+  const ch = CHAIN_BY_KEY[state.activeKey];
+  if (!window.ethereum) return;
+  await runLocked(async () => {
+    invalidateArmed();
+    state.banner = null;
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: ch.chainIdHex }],
+      });
+      state.walletChainHex = normChainHex(await window.ethereum.request({ method: "eth_chainId" }));
+      await refreshChain(ch.key);
+    } catch (err) {
+      if (err && err.code === 4902) {
+        state.banner = { cls: "warn", text: ch.name + " (chain " + ch.chainId + ") is not added in Rabby yet. Add it in Rabby and retry." };
+      } else {
+        state.banner = { cls: "bad", text: "Network switch failed: " + (err && err.message ? err.message : String(err)) };
+      }
+    }
+  });
+}
+
+async function verifyPreflight(chainKey) {
+  const ch = CHAIN_BY_KEY[chainKey];
+  if (!window.ethereum || !state.account) {
+    throw new Error("Connect Rabby first.");
+  }
+  const accts1 = await window.ethereum.request({ method: "eth_accounts" });
+  const from1 = accts1 && accts1[0] ? accts1[0] : null;
+  if (!from1 || from1.toLowerCase() !== state.account.toLowerCase()) {
+    state.account = from1;
+    throw new Error("Connected wallet changed. Review the updated account and retry.");
+  }
+  const cid1 = normChainHex(await window.ethereum.request({ method: "eth_chainId" }));
+  state.walletChainHex = cid1;
+  if (cid1 !== ch.chainIdHex) {
+    throw new Error("Wrong network in wallet (" + cid1 + "). Switch Rabby to " + ch.name + " (" + ch.chainId + ").");
+  }
+  const plan = buildPlan(chainKey);
+  if (!plan.ok) throw new Error(plan.error);
+
+  const preset = matchingPreset(chainKey, plan);
+  const dataSha = await sha256HexFromTxData(plan.data);
+  if (preset) {
+    if (preset.expectedTo !== plan.to) throw new Error("Preset target mismatch.");
+    if (BigInt(preset.totalWei) !== plan.totalWei) throw new Error("Preset total mismatch.");
+    if (dataSha !== null && preset.expectedDataSha256 !== dataSha) {
+      throw new Error("Preset calldata SHA-256 verification failed.");
+    }
+  }
+
+  const checks = [
+    window.ethereum.request({ method: "eth_getBalance", params: [from1, "latest"] }),
+    window.ethereum.request({ method: "eth_gasPrice" }),
+    ...plan.items.map((it) => window.ethereum.request({ method: "eth_getCode", params: [it.address, "latest"] })),
+  ];
+  if (plan.mode === "multicall3") {
+    checks.push(window.ethereum.request({ method: "eth_getCode", params: [CFG.multicall3, "latest"] }));
+  }
+  const res = await Promise.all(checks);
+  const senderBalWei = BigInt(normHex(res[0]));
+  const gasPriceWei = BigInt(normHex(res[1]));
+  for (let i = 0; i < plan.items.length; i++) {
+    const code = String(res[2 + i] || "").toLowerCase();
+    if (code !== "0x") {
+      throw new Error(plan.items[i].label + " (" + plan.items[i].address + ") is not an EOA (code present).");
+    }
+  }
+  if (plan.mode === "multicall3") {
+    const mcCode = String(res[2 + plan.items.length] || "").toLowerCase();
+    if (!/^0x[0-9a-f]+$/.test(mcCode) || mcCode.length !== CFG.multicall3CodeHexLen) {
+      throw new Error("Multicall3 bytecode check failed on " + ch.name + ".");
+    }
+  }
+
+  const baseTx = {
+    from: from1,
+    to: plan.to,
+    value: "0x" + plan.totalWei.toString(16),
+    data: plan.data,
+  };
+  const estGasHex = await window.ethereum.request({ method: "eth_estimateGas", params: [baseTx] });
+  const estGas = BigInt(normHex(estGasHex));
+  const paddedGas = (estGas * 120n + 99n) / 100n;
+  const estFeeWei = paddedGas * gasPriceWei;
+  const requiredWei = plan.totalWei + (estFeeWei * 125n + 99n) / 100n;
+
+  const cid2 = normChainHex(await window.ethereum.request({ method: "eth_chainId" }));
+  const accts2 = await window.ethereum.request({ method: "eth_accounts" });
+  const from2 = accts2 && accts2[0] ? accts2[0] : null;
+  if (cid2 !== ch.chainIdHex || !from2 || from2.toLowerCase() !== from1.toLowerCase()) {
+    throw new Error("Wallet account or network changed during verification. Retry.");
+  }
+  if (senderBalWei < requiredWei) {
+    throw new Error(
+      "Insufficient balance in " + shortAddr(from1) + ": have " + formatWei(senderBalWei, 6) + " " + ch.symbol +
+      ", need " + formatWei(plan.totalWei, 6) + " + ~" + formatWei(estFeeWei, 6) + " gas."
+    );
+  }
+  return {
+    chainKey,
+    chainIdHex: ch.chainIdHex,
+    from: from1,
+    plan,
+    tx: { ...baseTx, gas: "0x" + paddedGas.toString(16) },
+    senderBalWei,
+    gasPriceWei,
+    estGas,
+    paddedGas,
+    estFeeWei,
+    dataSha,
+    presetLabel: preset ? preset.label : "Custom amounts",
+  };
+}
+
+async function reviewTx() {
+  const chainKey = state.activeKey;
+  await runLocked(async () => {
+    invalidateArmed();
+    const armGen = state.armGen;
+    state.banner = null;
+    try {
+      await refreshChain(chainKey);
+      if (state.activeKey !== chainKey || state.armGen !== armGen) return;
+      const verified = await verifyPreflight(chainKey);
+      if (state.activeKey !== chainKey || state.armGen !== armGen) return;
+      state.armed = verified;
+    } catch (err) {
+      if (state.activeKey !== chainKey || state.armGen !== armGen) return;
+      state.banner = { cls: "bad", text: err && err.message ? err.message : String(err) };
+    }
+  });
+}
+
+async function executeArmedTx() {
+  const armed = state.armed;
+  if (!armed || armed.chainKey !== state.activeKey) return;
+  const startArmGen = state.armGen;
+  await runLocked(async () => {
+    state.sending = true;
+    state.banner = null;
+    render();
+    try {
+      const fresh = await verifyPreflight(armed.chainKey);
+      if (state.armGen !== startArmGen || state.activeKey !== armed.chainKey) {
+        throw new Error("Transaction inputs, wallet, or network changed before send. Review again.");
+      }
+      if (
+        fresh.from.toLowerCase() !== armed.from.toLowerCase() ||
+        fresh.tx.to !== armed.tx.to ||
+        fresh.tx.value !== armed.tx.value ||
+        fresh.tx.data !== armed.tx.data ||
+        fresh.chainIdHex !== armed.chainIdHex
+      ) {
+        state.armed = fresh;
+        state.banner = { cls: "warn", text: "Transaction details changed since review. Confirm the refreshed summary." };
+        return;
+      }
+      const cidFinal = normChainHex(await window.ethereum.request({ method: "eth_chainId" }));
+      const acctsFinal = await window.ethereum.request({ method: "eth_accounts" });
+      if (
+        state.armGen !== startArmGen ||
+        state.activeKey !== armed.chainKey ||
+        cidFinal !== fresh.chainIdHex ||
+        !acctsFinal ||
+        !acctsFinal[0] ||
+        acctsFinal[0].toLowerCase() !== fresh.from.toLowerCase()
+      ) {
+        throw new Error("Wallet account or network changed right before send.");
+      }
+      const txHash = await window.ethereum.request({
+        method: "eth_sendTransaction",
+        params: [fresh.tx],
+      });
+      const ch = CHAIN_BY_KEY[fresh.chainKey];
+      const rec = {
+        chainKey: ch.key,
+        chainName: ch.shortName,
+        symbol: ch.symbol,
+        hash: String(txHash),
+        totalWei: fresh.plan.totalWei,
+        count: fresh.plan.items.length,
+        status: "pending",
+        blockNumber: null,
+      };
+      state.txHistory[ch.key].unshift(rec);
+      invalidateArmed();
+      state.banner = { cls: "ok", text: "Broadcast on " + ch.name + ": " + rec.hash + " (waiting for receipt via public RPC)." };
+      pollReceipt(ch, rec);
+    } catch (err) {
+      const msg = err && err.code === 4001 ? "Signature rejected in Rabby." : (err && err.message ? err.message : String(err));
+      state.banner = { cls: "bad", text: msg };
+    } finally {
+      state.sending = false;
+    }
+  });
+}
+
+async function pollReceipt(ch, rec) {
+  const deadline = Date.now() + 180000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2500));
+    try {
+      const rcpt = await fetchJsonRpcSingle(ch.rpcUrls, "eth_getTransactionReceipt", [rec.hash]);
+      if (rcpt && rcpt.status) {
+        const ok = BigInt(normHex(rcpt.status)) === 1n;
+        rec.status = ok ? "confirmed" : "reverted";
+        rec.blockNumber = rcpt.blockNumber ? BigInt(normHex(rcpt.blockNumber)).toString() : null;
+        if (state.activeKey === ch.key) {
+          state.banner = {
+            cls: ok ? "ok" : "bad",
+            text: ch.name + " transaction " + (ok ? "confirmed" : "reverted") + (rec.blockNumber ? " in block " + rec.blockNumber : "") + ".",
+          };
+          queueRefresh();
+        }
+        renderTxHistory();
+        return;
+      }
+    } catch (_err) {
+      // Keep polling until deadline.
+    }
+  }
+  rec.status = "timeout";
+  renderTxHistory();
+}
+
+function copyText(txt, btn) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => {
+      const prev = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = prev; }, 1100);
+    }).catch(() => {});
+  }
+}
+
+function renderControlsState() {
+  document.getElementById("connectBtn").disabled = state.busy;
+  document.getElementById("refreshBtn").disabled = state.busy;
+  document.getElementById("switchBtn").disabled = state.busy;
+  document.getElementById("clearBtn").disabled = state.sending;
+  for (const node of document.querySelectorAll(".tab, .preset-btn, .amt-input")) {
+    node.disabled = state.sending;
+  }
+}
+
+function renderTxHistory() {
+  const sec = document.getElementById("txSection");
+  const list = document.getElementById("txList");
+  clearChildren(list);
+  const all = [];
+  for (const ch of CFG.chains) {
+    for (const r of state.txHistory[ch.key]) all.push({ ch, r });
+  }
+  if (all.length === 0) {
+    sec.classList.add("hidden");
+    return;
+  }
+  sec.classList.remove("hidden");
+  for (const { ch, r } of all) {
+    const row = el("div", { class: "tx-row" });
+    const left = el("div");
+    left.appendChild(el("span", null, ch.shortName + " · " + formatWei(r.totalWei, 6) + " " + ch.symbol + " (" + r.count + " leg" + (r.count === 1 ? "" : "s") + ") · "));
+    left.appendChild(el("a", { href: ch.explorerTx + r.hash, target: "_blank", rel: "noopener noreferrer" }, r.hash.slice(0, 14) + "..." + r.hash.slice(-10)));
+    const cls = r.status === "confirmed" ? "ok" : (r.status === "reverted" ? "bad" : "warn");
+    const label = r.status === "confirmed" && r.blockNumber ? "confirmed #" + r.blockNumber : r.status;
+    row.appendChild(left);
+    row.appendChild(el("span", { class: "status-tag " + cls }, label));
+    list.appendChild(row);
+  }
+}
+
+function render() {
+  const ch = CHAIN_BY_KEY[state.activeKey];
+  const live = state.live[ch.key];
+  const plan = buildPlan(ch.key);
+  const matched = matchingPreset(ch.key, plan);
+  document.documentElement.style.setProperty("--accent", ch.accent);
+
+  const walletPill = document.getElementById("walletPill");
+  const netPill = document.getElementById("netPill");
+  const connectBtn = document.getElementById("connectBtn");
+  const switchBtn = document.getElementById("switchBtn");
+
+  if (state.account) {
+    walletPill.className = "pill ok";
+    walletPill.textContent = "Wallet: " + shortAddr(state.account);
+    connectBtn.textContent = "Reconnect";
+    const onRightChain = state.walletChainHex && normChainHex(state.walletChainHex) === ch.chainIdHex;
+    netPill.classList.remove("hidden");
+    if (onRightChain) {
+      netPill.className = "pill ok";
+      netPill.textContent = ch.shortName + " (" + ch.chainId + ")";
+      switchBtn.classList.add("hidden");
+    } else {
+      const got = state.walletChainHex ? BigInt(normHex(state.walletChainHex)).toString() : "?";
+      netPill.className = "pill warn";
+      netPill.textContent = "Wallet chain: " + got;
+      switchBtn.classList.remove("hidden");
+      switchBtn.textContent = "Switch to " + ch.shortName;
+    }
+  } else {
+    walletPill.className = "pill";
+    walletPill.textContent = "Wallet: disconnected";
+    netPill.classList.add("hidden");
+    switchBtn.classList.add("hidden");
+    connectBtn.textContent = "Connect Rabby";
+  }
+
+  const tabsEl = document.getElementById("tabs");
+  clearChildren(tabsEl);
+  for (const c of CFG.chains) {
+    const tLive = state.live[c.key];
+    let below = 0;
+    let near = 0;
+    for (const s of c.signers) {
+      const b = tLive.balances[s.id];
+      const f = BigInt(s.floorWei);
+      if (b < f) below++;
+      else if (b * 100n < f * 115n) near++;
+    }
+    const badgeText = below > 0
+      ? below + " signer" + (below === 1 ? "" : "s") + " below floor"
+      : (near > 0 ? near + " signer" + (near === 1 ? "" : "s") + " near floor" : c.badge);
+    const btn = el("button", {
+      type: "button",
+      class: "tab" + (c.key === ch.key ? " active" : ""),
+      role: "tab",
+      "aria-selected": c.key === ch.key ? "true" : "false",
+      disabled: state.sending,
+    });
+    btn.style.setProperty("--tab-accent", c.accent);
+    const top = el("div", { class: "tab-top" });
+    top.appendChild(el("span", null, c.name));
+    top.appendChild(el("span", { class: "tab-cid" }, "ID " + c.chainId));
+    btn.appendChild(top);
+    btn.appendChild(el("div", { class: "tab-badge" }, badgeText));
+    btn.addEventListener("click", () => {
+      if (state.sending || state.activeKey === c.key) return;
+      state.activeKey = c.key;
+      invalidateArmed();
+      state.banner = null;
+      render();
+      queueRefresh();
+    });
+    tabsEl.appendChild(btn);
+  }
+
+  document.getElementById("chainTitle").textContent = ch.name + " (" + ch.symbol + ")";
+  document.getElementById("chainDesc").textContent = ch.summary;
+
+  const metaRow = document.getElementById("metaRow");
+  clearChildren(metaRow);
+  metaRow.appendChild(el("span", { class: "pill" }, "Source: " + live.source + (live.blockNum !== null ? " #" + live.blockNum.toString() : " (" + CFG.snapshotUtc + ")")));
+  if (live.gasPriceWei !== null) {
+    metaRow.appendChild(el("span", { class: "pill" }, "Gas: " + formatGwei(live.gasPriceWei)));
+  }
+  if (state.account && live.walletWei !== null) {
+    const enough = plan.ok ? live.walletWei > plan.totalWei : true;
+    metaRow.appendChild(el("span", { class: "pill " + (enough ? "ok" : "warn") }, "Connected bal: " + formatWei(live.walletWei, 6) + " " + ch.symbol));
+  } else if (live.refWalletWei !== null) {
+    metaRow.appendChild(el("span", { class: "pill" }, "Ref wallet " + shortAddr(CFG.referenceWallet) + ": " + formatWei(live.refWalletWei, 6) + " " + ch.symbol));
+  }
+  metaRow.appendChild(el("span", { class: "pill" }, "Route: " + (plan.mode === "multicall3" ? "Multicall3 (" + plan.items.length + " legs)" : (plan.mode === "direct" ? "Direct transfer" : "None"))));
+
+  const presetsEl = document.getElementById("presets");
+  clearChildren(presetsEl);
+  for (const p of ch.presets) {
+    const isSel = matched && matched.id === p.id;
+    const pb = el("button", { type: "button", class: "preset-btn" + (isSel ? " selected" : ""), disabled: state.sending });
+    pb.appendChild(el("span", null, p.label));
+    pb.appendChild(el("span", { class: "preset-note" }, p.note));
+    pb.addEventListener("click", () => {
+      if (state.sending) return;
+      for (const s of ch.signers) {
+        state.drafts[ch.key][s.id] = p.amounts[s.id] || "";
+      }
+      invalidateArmed();
+      state.banner = null;
+      render();
+    });
+    presetsEl.appendChild(pb);
+  }
+
+  const tbody = document.getElementById("signerBody");
+  clearChildren(tbody);
+  for (const s of ch.signers) {
+    const cur = live.balances[s.id];
+    const floor = BigInt(s.floorWei);
+    const parsed = parseDecimalToWei(state.drafts[ch.key][s.id]);
+    const proj = parsed.ok ? cur + parsed.wei : null;
+    const tr = el("tr");
+    tr.appendChild(el("td", null, s.label));
+    const addrTd = el("td");
+    const addrWrap = el("span", { class: "addr-cell" });
+    addrWrap.appendChild(el("a", { href: ch.explorerAddr + s.address, target: "_blank", rel: "noopener noreferrer" }, s.address));
+    const cp = el("button", { type: "button", class: "small", "aria-label": "Copy " + s.label }, "Copy");
+    cp.addEventListener("click", () => copyText(s.address, cp));
+    addrWrap.appendChild(cp);
+    addrTd.appendChild(addrWrap);
+    tr.appendChild(addrTd);
+    tr.appendChild(el("td", { class: "num" }, formatWei(cur, 6)));
+    tr.appendChild(el("td", { class: "num" }, formatWei(floor, 6)));
+    const stTd = el("td");
+    if (cur < floor) stTd.appendChild(el("span", { class: "status-tag bad" }, "Below floor"));
+    else if (cur * 100n < floor * 115n) stTd.appendChild(el("span", { class: "status-tag warn" }, "At floor"));
+    else stTd.appendChild(el("span", { class: "status-tag ok" }, "OK"));
+    tr.appendChild(stTd);
+
+    const inTd = el("td", { class: "num" });
+    const inp = el("input", {
+      type: "text",
+      inputmode: "decimal",
+      class: "amt-input" + (plan.invalidIds.has(s.id) ? " invalid" : ""),
+      value: state.drafts[ch.key][s.id],
+      placeholder: "0",
+      "aria-label": s.label + " send amount in " + ch.symbol,
+      disabled: state.sending,
+    });
+    inp.addEventListener("input", (ev) => {
+      if (state.sending) {
+        ev.target.value = state.drafts[ch.key][s.id];
+        return;
+      }
+      state.drafts[ch.key][s.id] = ev.target.value;
+      invalidateArmed();
+      state.banner = null;
+      const start = ev.target.selectionStart;
+      const end = ev.target.selectionEnd;
+      const id = s.id;
+      render();
+      const restored = document.querySelector('input[aria-label="' + s.label + ' send amount in ' + ch.symbol + '"]');
+      if (restored && id === s.id) {
+        restored.focus();
+        if (start !== null && end !== null) restored.setSelectionRange(start, end);
+      }
+    });
+    inTd.appendChild(inp);
+    tr.appendChild(inTd);
+
+    const projTd = el("td", { class: "num" }, proj !== null ? formatWei(proj, 6) : "err");
+    tr.appendChild(projTd);
+    tbody.appendChild(tr);
+  }
+
+  const totalsEl = document.getElementById("totals");
+  clearChildren(totalsEl);
+  totalsEl.appendChild(document.createTextNode("Total: " + formatWei(plan.totalWei, 6) + " " + ch.symbol));
+  const detailText = plan.ok
+    ? plan.items.length + " recipient" + (plan.items.length === 1 ? "" : "s") + " · " + (matched ? matched.label : "Custom amounts") + " (excludes tx gas)"
+    : plan.error;
+  totalsEl.appendChild(el("span", { class: "muted" }, detailText));
+
+  const reviewBtn = document.getElementById("reviewBtn");
+  const rightChain = Boolean(state.account && state.walletChainHex && normChainHex(state.walletChainHex) === ch.chainIdHex);
+  reviewBtn.disabled = state.busy || !plan.ok || !rightChain;
+  reviewBtn.textContent = !state.account
+    ? "Connect Rabby first"
+    : (!rightChain ? "Switch to " + ch.shortName : "Verify & review tx");
+
+  const noticeEl = document.getElementById("walletNotice");
+  const notices = [];
+  if (live.error) notices.push(live.error);
+  if (state.account && state.account.toLowerCase() !== CFG.referenceWallet.toLowerCase()) {
+    notices.push("Connected wallet " + shortAddr(state.account) + " differs from reference wallet " + shortAddr(CFG.referenceWallet) + ". Gas top-ups work from any funded wallet.");
+  }
+  if (state.account && live.walletWei !== null && plan.ok && live.walletWei <= plan.totalWei) {
+    notices.push("Connected balance (" + formatWei(live.walletWei, 6) + " " + ch.symbol + ") is not enough for " + formatWei(plan.totalWei, 6) + " " + ch.symbol + " plus gas. Pick a smaller preset or switch wallets.");
+  }
+  if (notices.length > 0) {
+    noticeEl.className = "banner warn";
+    noticeEl.textContent = notices.join(" ");
+  } else {
+    noticeEl.className = "banner hidden";
+    noticeEl.textContent = "";
+  }
+
+  const bannerEl = document.getElementById("statusBanner");
+  if (state.banner) {
+    bannerEl.className = "banner " + state.banner.cls;
+    bannerEl.textContent = state.banner.text;
+  } else {
+    bannerEl.className = "banner hidden";
+    bannerEl.textContent = "";
+  }
+
+  const confirmEl = document.getElementById("confirmBox");
+  clearChildren(confirmEl);
+  if (state.armed && state.armed.chainKey === ch.key) {
+    const a = state.armed;
+    confirmEl.classList.remove("hidden");
+    confirmEl.appendChild(el("div", { class: "confirm-title" }, "Verified transaction ready to sign (" + a.presetLabel + ")"));
+    const kv = el("div", { class: "kv" });
+    const rows = [
+      ["Network", ch.name + " (chain ID " + ch.chainId + ")"],
+      ["From", a.from],
+      ["To", a.plan.mode === "multicall3" ? a.tx.to + " (Multicall3)" : a.tx.to + " (" + a.plan.items[0].label + ")"],
+      ["Value sent", formatWei(a.plan.totalWei, 6) + " " + ch.symbol + " (" + a.plan.totalWei.toString() + " wei)"],
+      ["Estimated gas", a.estGas.toString() + " units (limit set " + a.paddedGas.toString() + ", ~" + formatWei(a.estFeeWei, 6) + " " + ch.symbol + " at " + formatGwei(a.gasPriceWei) + ")"],
+      ["Calldata bytes", String((a.tx.data.length - 2) / 2) + (a.dataSha ? " · sha256 " + a.dataSha.slice(0, 16) + "..." : "")],
+      ["Legs", a.plan.items.map((it) => it.id + ": +" + formatWei(it.wei, 6) + " " + ch.symbol).join(", ")],
+    ];
+    for (const [k, v] of rows) {
+      kv.appendChild(el("div", { class: "k" }, k));
+      kv.appendChild(el("div", { class: "v" }, v));
+    }
+    confirmEl.appendChild(kv);
+    const actions = el("div", { class: "btn-group" });
+    const sendBtn = el("button", { type: "button", class: "primary", disabled: state.busy }, state.sending ? "Waiting for Rabby..." : "Confirm & open Rabby");
+    sendBtn.addEventListener("click", executeArmedTx);
+    const cancelBtn = el("button", { type: "button", class: "danger-ghost", disabled: state.sending }, "Cancel");
+    cancelBtn.addEventListener("click", () => {
+      invalidateArmed();
+      render();
+    });
+    actions.appendChild(sendBtn);
+    actions.appendChild(cancelBtn);
+    confirmEl.appendChild(actions);
+  } else {
+    confirmEl.classList.add("hidden");
+  }
+
+  renderTxHistory();
+  renderControlsState();
+}
+
+document.getElementById("mc3Footer").textContent = CFG.multicall3;
+document.getElementById("snapFooter").textContent = CFG.snapshotUtc;
+document.getElementById("connectBtn").addEventListener("click", connectWallet);
+document.getElementById("switchBtn").addEventListener("click", switchToActiveChain);
+document.getElementById("refreshBtn").addEventListener("click", () => {
+  state.banner = null;
+  queueRefresh();
+});
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if (state.sending) return;
+  const ch = CHAIN_BY_KEY[state.activeKey];
+  for (const s of ch.signers) state.drafts[ch.key][s.id] = "";
+  invalidateArmed();
+  state.banner = null;
+  render();
+});
+document.getElementById("reviewBtn").addEventListener("click", reviewTx);
+
+if (window.ethereum && typeof window.ethereum.on === "function") {
+  window.ethereum.on("chainChanged", (cid) => {
+    try {
+      state.walletChainHex = normChainHex(cid);
+    } catch (_e) {
+      state.walletChainHex = null;
+    }
+    invalidateArmed();
+    state.refreshGen++;
+    render();
+    queueRefresh();
+  });
+  window.ethereum.on("accountsChanged", (accts) => {
+    state.account = accts && accts[0] ? accts[0] : null;
+    invalidateArmed();
+    state.refreshGen++;
+    render();
+    queueRefresh();
+  });
+}
+
+render();
+queueRefresh();
+</script>
+</body>
+</html>
