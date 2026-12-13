@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kZsR5nvKsMB/FGweWgY3J4NZ10SJCw63/67emVGY88w='; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AHdPy6laElilCD+tIOVfa32Ya8Zu8Ee3LrtdL6Phy58='; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Robinhood · Stock pool permissions</title>
 <style>
 :root{color-scheme:dark;--bg:#0e1215;--paper:#141a1e;--line:#303a41;--text:#edf2f4;--light:#afbbc2;--green:#c2fa8c;--amber:#ffd399}*{box-sizing:border-box}
@@ -28,7 +28,7 @@ nav,header,.actions,.summary,.row{display:flex;align-items:center;gap:12px;flex-
 <div class="head"><span>Stock token</span><span>ISIN</span><span>Pool address</span><span>Est. gas</span><span style="text-align:right">Permission</span></div>
 <div id="rows"></div>
 <div class="actions"><button class="act" id="connect">Connect Rabby</button><button id="refresh" disabled>Check again</button><button id="verify" disabled>Review pending pools</button><button id="stop" hidden>Stop after this request</button><button id="release" hidden>I checked the wallet and device. Clear the unresolved request</button></div>
-<div id="status" role="status" aria-live="polite">Close downloaded copies and resolve any open wallet requests first. Select the hardware owner in Rabby on Robinhood Chain, then connect. This first step only reads.</div>
+<div id="status" role="status" aria-live="polite">Select Robinhood Chain in Rabby. Close other copies and check for pending requests. Connect to see which pools still need approval.</div>
 </section>
 <p id="cost" class="small">Each request calls <code>setApprovedPool(pool, true)</code> with selector <code>0x32e822e4</code>. Confirm only the listed pool on chain 4663.</p>
 <p class="small">The requests include 30% gas-limit headroom and a 20% gas-price margin. The fee ceiling is 0.00005 ETH per request. Each pool stays allowed until revoked separately. Removing a permission does not remove its token from V1’s withdrawal list. Reject any unexpected recipient, value, account upgrade, ownership change or message signature.</p>
@@ -53,7 +53,16 @@ function findWallet(){
 let last=null,w=null, epoch=0, busy=false, halt=false, session=null, reviewed=false, reviewTime=0;
 const sent=new Map();
 function reset(){session=null;reviewed=false;halt=true;epoch++;draw();tell('Account or network changed. Sequence stopped. Check again before continuing.','alert')}
-function rpc(method,params=[]){return w.request({method,params})}
+async function rpc(method,params=[]){
+ for(let n=0;;n++){
+  try{return await w.request({method,params})}
+  catch(err){
+   if(!['eth_getCode','eth_call','eth_estimateGas','eth_getBalance','eth_getTransactionCount'].includes(method)||err?.code===4001||!/historical state .*not available|missing trie node/i.test(err?.message||''))throw err;
+   if(n>=2)throw new Error('Robinhood could not provide current data. Use Check again. This read did not send a transaction.');
+   await pause(400*(n+1));
+  }
+ }
+}
 async function identity(e){
  const accounts=await rpc('eth_accounts'),chain=await rpc('eth_chainId');
  requireOk(e===epoch&&asInt(chain)===4663n,'Select Robinhood Chain 4663 in Rabby and check again.');
@@ -64,39 +73,102 @@ async function codeSha(address,block){
  requireOk(typeof s==='string'&&/^0x([0-9a-f]{2})+$/i.test(s)&&s.length<100000,'Missing contract code.');
  const data=Uint8Array.from(s.slice(2).match(/../g),h=>parseInt(h,16));
  const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(n=>n.toString(16).padStart(2,'0')).join('');
- requireOk(sha===C.code[address],'Contract code changed at '+address);
+ requireOk(sha===(address===MULTI?MULTI_DIGEST:C.code[address]),'Contract code changed at '+address);
 }
-async function view(to,data,block){
- const x=await rpc('eth_call',[{to,data:'0x'+data},block]);
- requireOk(typeof x==='string'&&/^0x(?:[a-f0-9]{64})+$/i.test(x),'Contract read failed at '+to);
- return x.toLowerCase();
+const MULTI='0xca11bde05977b3631167028862be2a173976ca11';
+const MULTI_DIGEST='2756d7c52baee85cacb504f6ee1df7aad6809ac8d94a4a111d76991f90d36d6e';
+const SYS='0x0000000000000000000000000000000000000064';
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function header(t){
+ for(let n=0;n<4;n++){
+  const b=await rpc('eth_getBlockByNumber',[t,false]);
+  if(b!=null){
+   requireOk(hash(b.hash)&&asInt(b.number)===asInt(t),'Unexpected Robinhood block header.');
+   return b;
+  }
+  if(n<3)await pause(300*(n+1));
+ }
+ throw new Error('Waiting for Robinhood block data. Use Check again.');
+}
+function queries(rows){
+ const calls=[[SYS,'a3b1b31d'],[VAULT,'8da5cb5b'],[VAULT,'e30c3978'],[VAULT,'2d2c5565'],[VAULT,'5c975abb'],
+  [USD,'313ce567'],[VAULT,'5ed3a9bc'+word(USD)],[VAULT,'4684bc02']];
+ for(const r of rows){
+  const p=r.pool,s=r.token,[x,y]=pair(r);
+  calls.push([VAULT,'f0bbcec4'+word(p)],[VAULT,'5ed3a9bc'+word(s)],[VAULT,'78dd6b55'+word(p)],
+   [VAULT,'4b18b371'+word(p)],[F,'1698ee82'+word(x)+word(y)+uint(500)],[p,'c45a0155'],[p,'0dfe1681'],
+   [p,'d21220a7'],[p,'ddca3f43'],[p,'d0c93a7c'],[s,'313ce567'],[s,'5c975abb'],[s,'7706ba52'],
+   [s,'a60bf13d'],[p,'1a686502'],[p,'3850c7bd']);
+ }
+ return calls;
+}
+// Only fixed public getters enter aggregate(). Every owner call goes directly to V1.
+async function snapshot(rows){
+ const calls=queries(rows);
+ let offsets='',body='';
+ for(const [addr,data] of calls){
+  offsets+=uint(calls.length*32+body.length/2);
+  body+=word(addr)+uint(64)+uint(data.length/2)+data.padEnd(Math.ceil(data.length/64)*64,'0');
+ }
+ const data='0x252dba42'+uint(32)+uint(calls.length)+offsets+body;
+ const raw=await rpc('eth_call',[{to:MULTI,data},'latest']);
+ requireOk(typeof raw==='string'&&raw.length<=40000&&/^0x(?:[a-f0-9]{64})+$/i.test(raw),'Robinhood returned an incomplete pool check.');
+ const hex=raw.slice(2).toLowerCase(),values=new Map();
+ function expect(at,n){requireOk(hex.slice(at,at+64)===uint(n),'Invalid pool check layout.')}
+ expect(64,64);expect(128,calls.length);
+ let pos=192+calls.length*64;
+ for(let i=0;i<calls.length;i++){
+  const [to,key]=calls[i];
+  const bytes=key.startsWith('78dd6b55')?96:key==='3850c7bd'?224:32;
+  expect(192+i*64,(pos-192)/2);expect(pos,bytes);
+  pos+=64;values.set(to+':'+key,'0x'+hex.slice(pos,pos+2*bytes));pos+=2*bytes;
+ }
+ requireOk(pos===hex.length&&values.size===calls.length,'Incomplete or duplicate pool check.');
+ // Robinhood reports the L1 height in aggregate's first word. ArbSys returns the L2 height.
+ const height=asInt(values.get(SYS+':a3b1b31d'));
+ requireOk(height>=BigInt(C.height),'Robinhood is behind the verified starting block.');
+ return {height,values};
+}
+async function view(to,data,values){
+ const x=values.get(to+':'+data);
+ requireOk(x,'Missing pool check at '+to);
+ return x;
 }
 async function one(to,data,b){const r=await view(to,data,b);requireOk(hash(r),'Invalid contract word');return BigInt(r)}
 async function is(to,data,expected,b){requireOk(await one(to,data,b)===BigInt(expected),'Unexpected '+data.slice(0,8)+' at '+to)}
-async function anchor(e){
+let minSeen=0n;
+async function anchor(e,rows,minHeight=0n){
+ if(minSeen>minHeight)minHeight=minSeen;
  await identity(e);
- const b=await rpc('eth_getBlockByNumber',['latest',false]);
- requireOk(b&&hash(b.hash)&&asInt(b.number)>=BigInt(C.height)&&Math.abs(Date.now()/1000-Number(asInt(b.timestamp)))<60,'Stale chain head. Refresh the wallet connection.');
- const t=b.number;
- await Promise.all([is(VAULT,'8da5cb5b',OWNER,t),is(VAULT,'e30c3978',0,t),is(VAULT,'2d2c5565',OWNER,t),is(VAULT,'5c975abb',0,t)]);
- requireOk(await rpc('eth_getCode',[OWNER,t])==='0x','Owner account code changed. Stop.');
- for(const a of [VAULT,F,USD])await codeSha(a,t);
- await Promise.all([is(USD,'313ce567',6,t),is(VAULT,'5ed3a9bc'+word(USD),1,t)]);
- const count=await one(VAULT,'4684bc02',t);requireOk(count>=3n&&count<=32n,'Unexpected tracked-token count');
- return {b,t,count};
+ requireOk(await rpc('eth_getCode',[OWNER,'latest'])==='0x','Owner account code changed. Stop.');
+ const contracts=[MULTI,VAULT,F,USD,...rows.flatMap(r=>[r.pool,r.token])];
+ for(let i=0;i<contracts.length;i+=4)await Promise.all(contracts.slice(i,i+4).map(a=>codeSha(a,'latest')));
+ let state;
+ for(let k=0;k<4;k++){
+  state=await snapshot(rows);
+  if(state.height>=minHeight)break;
+  if(k<3)await pause(500);
+ }
+ requireOk(state.height>=minHeight,'Waiting for the RPC to see your receipt. Use Check again.');
+ const t=hx(state.height), b=await header(t), v=state.values;
+ requireOk(Math.abs(Date.now()/1000-Number(asInt(b.timestamp)))<60,'Stale chain head. Check again.');
+ await Promise.all([is(VAULT,'8da5cb5b',OWNER,v),is(VAULT,'e30c3978',0,v),is(VAULT,'2d2c5565',OWNER,v),is(VAULT,'5c975abb',0,v)]);
+ await Promise.all([is(USD,'313ce567',6,v),is(VAULT,'5ed3a9bc'+word(USD),1,v)]);
+ const count=await one(VAULT,'4684bc02',v);requireOk(count>=3n&&count<=32n,'Unexpected tracked-token count');
+ minSeen=state.height;
+ return {b,t,count,values:v};
 }
 async function recheck(a,e){
- const b=await rpc('eth_getBlockByNumber',[a.t,false]);
- requireOk(b&&eq(b.hash,a.b.hash)&&Math.abs(Date.now()/1000-Number(asInt(b.timestamp)))<60,'Block changed or scan expired. Check again.');
+ const b=await header(a.t);
+ requireOk(eq(b.hash,a.b.hash)&&Math.abs(Date.now()/1000-Number(asInt(b.timestamp)))<60,'Block changed or scan expired. Check again.');
  await identity(e);
 }
 async function checkPool(r,a,full=true){
- const {t}=a, p=r.pool,s=r.token, [x,y]=pair(r);
+ const t=a.values, p=r.pool,s=r.token, [x,y]=pair(r);
  const [allowed,tracked,stored]=await Promise.all([one(VAULT,'f0bbcec4'+word(p),t),one(VAULT,'5ed3a9bc'+word(s),t),view(VAULT,'78dd6b55'+word(p),t)]);
  requireOk(allowed<2n&&tracked<2n&&(!allowed||tracked===1n),'Permission or token tracking mismatch');
  requireOk(stored===meta(r,allowed)||(!allowed&&stored==='0x'+'0'.repeat(192)),'Cached token order mismatch');
  if(full){
-  for(const h of [p,s])await codeSha(h,t);
   await Promise.all([is(VAULT,'4b18b371'+word(p),0,t),is(F,'1698ee82'+word(x)+word(y)+uint(500),p,t),is(p,'c45a0155',F,t),is(p,'0dfe1681',x,t)]);
   await Promise.all([is(p,'d21220a7',y,t),is(p,'ddca3f43',500,t),is(p,'d0c93a7c',10,t),is(s,'313ce567',18,t)]);
   await Promise.all([is(s,'5c975abb',0,t),is(s,'7706ba52',0,t),is(s,'a60bf13d',r.scale,t)]);
@@ -154,7 +226,7 @@ async function confirmed(r,rec,e,wait=true){
   requireOk(eq(rc.transactionHash,h)&&eq(rc.to,VAULT)&&eq(rc.from,OWNER)&&hash(rc.blockHash),'Receipt mismatch. Check the wallet before continuing.');
   const number=asInt(rc.blockNumber);
   if(asInt(await rpc('eth_blockNumber'))<number+5n)continue;
-  const b=await rpc('eth_getBlockByNumber',[rc.blockNumber,false]);
+  const b=await header(rc.blockNumber);
   requireOk(b&&eq(b.hash,rc.blockHash)&&number>=asInt(rec.head),'Receipt is no longer canonical.');
   const z=await rpc('eth_getTransactionByHash',[h]);
   signedRequest(z,r,rec);
@@ -167,7 +239,7 @@ async function confirmed(r,rec,e,wait=true){
   const list=rc.logs.filter(x=>eq(x.topics?.[0],C.event));
   const x=list[0];
   requireOk(list.length===1&&x&&!x.removed&&eq(x.address,VAULT)&&x.topics.length===2&&eq(x.topics[1],'0x'+word(r.pool))&&eq(x.data,'0x'+uint(1)+pair(r).map(word).join('')),'Pool event mismatch.');
-  const a=await anchor(e);
+  const a=await anchor(e,[r],number);
   requireOk((await checkPool(r,a,false)).ok,'Permission not confirmed on chain.');
   await recheck(a,e);
   sent.set(r.pool,h);clear(rec);paidFee(z,rc,rec);return;
@@ -181,7 +253,7 @@ async function recover(e,abandon=false){
   const rc=await rpc('eth_getTransactionReceipt',[rec.hash]),z=await rpc('eth_getTransactionByHash',[rec.hash]);
   if(rc||z){await confirmed(r,rec,e,false);return}
  }
- const a=await anchor(e),state=await checkPool(r,a);
+ const a=await anchor(e,[r]),state=await checkPool(r,a);
  await recheck(a,e);
  if(state.ok&&rec.hash===null){
   requireOk(asInt(await rpc('eth_getTransactionCount',[OWNER,'latest']))>asInt(rec.nonce),'Approval observed without the expected nonce. Check wallet activity.');
@@ -204,10 +276,12 @@ async function recover(e,abandon=false){
 async function scan(e){
  session=null;reviewed=false;draw();
  await identity(e);await recover(e);
- const a=await anchor(e),rows=[];let needed=0n,total=0n;
+ tell('Checking all seven pools together on Robinhood…');
+ const a=await anchor(e,C.rows),rows=[];let needed=0n,total=0n;
  for(const r of C.rows){
-  tell('Checking '+r.symbol+' / USDG and V1 at block '+Number(asInt(a.t))+'…');
+  tell('Checking '+r.symbol+' / USDG · '+(rows.length+1)+' of 7…');
   const st=await checkPool(r,a);
+  requireOk(!sent.has(r.pool)||st.ok,'A confirmed approval is missing. Check the wallet before continuing.');
   if(!st.tracked)needed++;
   if(!st.ok){st.quote=await estimate(r);total+=st.quote.ceiling}
   rows.push({...r,...st});
@@ -216,11 +290,11 @@ async function scan(e){
  requireOk(asInt(await rpc('eth_getBalance',[OWNER,'pending']))>=total,'Insufficient ETH for the estimated gas limits.');
  await recheck(a,e);
  session={rows,block:a.t,total};last=session;draw();
- tell(total?'Verified seven pools. Review the pending requests and their maximum fees.':'All seven permissions are confirmed on Robinhood Chain.','good');
+ tell(total?'Choose Review pending pools. Each needs a separate hardware confirmation.':'All seven permissions are confirmed on Robinhood Chain.','good');
 }
 async function next(r,e){
  requireOk(!marker(),'An earlier request still needs verification.');
- const a=await anchor(e),st=await checkPool(r,a);
+ const a=await anchor(e,[r]),st=await checkPool(r,a);
  if(st.ok){await recheck(a,e);return}
  requireOk(st.tracked||a.count<32n,'No withdrawal token slot.');
  const q=await estimate(r,r.quote);
