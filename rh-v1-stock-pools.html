@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kZsR5nvKsMB/FGweWgY3J4NZ10SJCw63/67emVGY88w='; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Robinhood · Stock pool permissions</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1215;--paper:#141a1e;--line:#303a41;--text:#edf2f4;--light:#afbbc2;--green:#c2fa8c;--amber:#ffd399}*{box-sizing:border-box}
+body{margin:auto;padding:24px clamp(12px,3vw,42px) 36px;max-width:1180px;background:var(--bg);font:14px/1.42 system-ui,-apple-system,sans-serif;color:var(--text)}h1{font-size:clamp(24px,3.5vw,36px);letter-spacing:-.035em;margin:.35em 0 .15em;line-height:1.16}p{margin:7px 0;color:var(--light)}button,select{font:inherit;font-weight:640;color:var(--text);border:1px solid #45505a;border-radius:7px;background:#222c31;cursor:pointer;padding:11px 17px}button:disabled{opacity:.48;cursor:default}button:enabled:hover{filter:brightness(1.12)}button:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}.act{color:#18220c;background:var(--green);border-color:transparent}code,.amount,.addr{font:13px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+nav,header,.actions,.summary,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav,header{justify-content:space-between}nav{padding-bottom:13px;border-bottom:1px solid var(--line);color:var(--light);font-size:12px}nav b{color:var(--green);letter-spacing:.11em;font-size:11px}#progress{color:var(--green);font-size:17px;font-weight:650}section{padding:14px 17px;margin:14px 0;border-radius:10px;background:var(--paper);border:1px solid var(--line)}.summary{gap:6px 30px}.summary>div{min-width:0;flex:1 1 360px}.hint,.head{font-size:12px;color:var(--light)}.addr{font-size:13px}.small{font-size:12px}.head,.detail{display:grid;grid-template-columns:minmax(97px,1fr) minmax(118px,1fr) minmax(328px,3.4fr) minmax(105px,1fr) minmax(123px,1fr);gap:8px;align-items:center}
+.head{padding:0 2px 8px}.detail{border-top:1px solid var(--line);padding:11px 2px}.tag{color:var(--light);font-size:13px;text-align:right}#rows b{font-size:15px;font-weight:650}.good,.tag.good{color:var(--green)}.alert,.tag.alert{color:var(--amber)}.actions{margin-top:15px;gap:8px}#status{margin:10px 0 0;min-height:20px}summary{cursor:pointer}details{color:var(--light);margin:14px 0}details pre{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}#stop{color:var(--amber)}#verify{margin-left:auto}.aside{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+@media(max-width:940px){.head{display:none}.detail{grid-template-columns:minmax(95px,1fr) minmax(96px,1fr) minmax(85px,1fr);gap:4px}.detail .addr{grid-row:2;grid-column:1/-1}.detail .amount{display:none}.detail .tag{grid-column:3;grid-row:1}.detail:first-child{border-top:none}.detail .addr{color:var(--light);font-size:12px}.summary>div{flex-basis:100%}#verify{margin:0}}@media(max-width:480px){body{padding-top:14px}.detail{grid-template-columns:auto 1fr}.detail .isin{display:none}.detail .tag{grid-column:2}section{padding:8px}button{flex:auto;padding:10px}}
+</style>
+</head>
+<body>
+<nav><b>DESK &nbsp;/&nbsp; OWNER</b><span>Robinhood Chain &nbsp;·&nbsp; 4663 &nbsp;·&nbsp; V1</span></nav>
+<header><h1>Stock pool permissions</h1><div id="progress">7 pools · unchecked</div></header>
+<p>Each confirmation allows the existing V1 trading bot to swap in one pool. Each costs gas. The requests send 0 ETH and do not transfer tokens, grant ERC-20 allowances or start the bot.</p>
+<section class="summary">
+<div><div class="hint">Hardware owner</div><div class="addr">0xf64C86a778B4A398a0e08565e2A77C91c88cE895</div></div>
+<div><div class="hint">All seven requests go to the same V1 contract</div><div class="addr">0x3d5FDFdCc678115d3432742260dDc836385F310f</div></div>
+</section>
+<div class="aside"><strong>USDG pairs &nbsp;·&nbsp; 0.05% pool fee</strong><span class="hint" id="snapshot">No wallet connected</span></div>
+<section>
+<div class="head"><span>Stock token</span><span>ISIN</span><span>Pool address</span><span>Est. gas</span><span style="text-align:right">Permission</span></div>
+<div id="rows"></div>
+<div class="actions"><button class="act" id="connect">Connect Rabby</button><button id="refresh" disabled>Check again</button><button id="verify" disabled>Review pending pools</button><button id="stop" hidden>Stop after this request</button><button id="release" hidden>I checked the wallet and device. Clear the unresolved request</button></div>
+<div id="status" role="status" aria-live="polite">Close downloaded copies and resolve any open wallet requests first. Select the hardware owner in Rabby on Robinhood Chain, then connect. This first step only reads.</div>
+</section>
+<p id="cost" class="small">Each request calls <code>setApprovedPool(pool, true)</code> with selector <code>0x32e822e4</code>. Confirm only the listed pool on chain 4663.</p>
+<p class="small">The requests include 30% gas-limit headroom and a 20% gas-price margin. The fee ceiling is 0.00005 ETH per request. Each pool stays allowed until revoked separately. Removing a permission does not remove its token from V1’s withdrawal list. Reject any unexpected recipient, value, account upgrade, ownership change or message signature.</p>
+<details><summary>Inspect the seven calls and their verification records</summary><pre id="payloads"></pre></details>
+<details><summary>How to use this page</summary><p>Open this page directly at mhoc63.github.io/desk-console/rh-v1-stock-pools.html with Rabby enabled. Close any downloaded copy first. Local and online copies cannot share pending requests. Check Rabby and the device for unresolved requests before continuing. Use the hardware account shown above in one browser profile and one tab. Review the gas and addresses in Rabby and on the device before each confirmation. Approvals are independent. Rejecting one stops the sequence and preserves earlier confirmations. The page checks the on-chain permissions again when you reconnect.</p><p>If the wallet gives no transaction hash, check the wallet activity before trying anything again. Never enter a seed phrase, PIN or private key here.</p></details>
+<script>
+'use strict';
+const C={"rows":[{"symbol":"QQQ","isin":"US46090E1038","token":"0xd5f3879160bc7c32ebb4dc785f8a4f505888de68","pool":"0xd60a5d14db690b7afad71f76b108071d7175597d","display":"0xD60A5d14dB690B7Afad71F76B108071D7175597d","scale":"1000700791241405425"},{"symbol":"NVDA","isin":"US67066G1040","token":"0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec","pool":"0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3","display":"0xd4EB21209C4D6093f80B5b84f5C45cc093EA14a3","scale":"1001881931119260730"},{"symbol":"META","isin":"US30303M1027","token":"0xc0d6457c16cc70d6790dd43521c899c87ce02f35","pool":"0xbfeb2e8adc8ad18878cb4c625e24030b9671e44d","display":"0xBFEB2e8aDC8AD18878cB4c625e24030B9671E44D","scale":"1000541459879451635"},{"symbol":"GOOGL","isin":"US02079K3059","token":"0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3","pool":"0x34d0dc122cf9a8eb296fc5e0d3a233625d7d19b7","display":"0x34D0dC122CF9A8Eb296fC5e0D3A233625D7d19b7","scale":"1000728137618901666"},{"symbol":"COIN","isin":"US19260Q1076","token":"0x6330d8c3178a418788df01a47479c0ce7ccf450b","pool":"0x3a6ec0aa6c702323414d449b5f60f4b742a82ded","display":"0x3a6eC0aa6C702323414d449B5F60f4B742A82dED","scale":"1000000000000000000"},{"symbol":"SPY","isin":"US78462F1030","token":"0x117cc2133c37b721f49de2a7a74833232b3b4c0c","pool":"0xa7bb1ac63bbab0c44316e6c8c455213441689167","display":"0xa7Bb1AC63BBaB0C44316E6c8C455213441689167","scale":"1001717991187472003"},{"symbol":"AAPL","isin":"US0378331005","token":"0xaf3d76f1834a1d425780943c99ea8a608f8a93f9","pool":"0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d","display":"0xAae0d815EE56e4092a5E5C2911E676Fea50B2d6D","scale":"1001090616965388660"}],"owner":"0xf64c86a778b4a398a0e08565e2a77c91c88ce895","vault":"0x3d5fdfdcc678115d3432742260ddc836385f310f","usd":"0x5fc5360d0400a0fd4f2af552add042d716f1d168","factory":"0x1f7d7550b1b028f7571e69a784071f0205fd2efa","height":136742235,"hash":"0xaa0890483835f10baa979493a19fdd9e0b7dd7c2f0e2119659298b7ec9a5c9f3","code":{"0x117cc2133c37b721f49de2a7a74833232b3b4c0c":"399ec4bc5b43db03486ceae11f9a6fc5c126427f8f8e10c90fed0c773f4325c6","0x1f7d7550b1b028f7571e69a784071f0205fd2efa":"6c41051606215dd79309b298d5395b8e4e4acb155516920b52051c230ee125cf","0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3":"399ec4bc5b43db03486ceae11f9a6fc5c126427f8f8e10c90fed0c773f4325c6","0x34d0dc122cf9a8eb296fc5e0d3a233625d7d19b7":"5f54705fe25d17067e1a9e38d58f604fff6364c0b94f69a397e8eb12ebf344c8","0x3a6ec0aa6c702323414d449b5f60f4b742a82ded":"2e6b5b2c64e6dc6ee0000d5df98552482a826877f5548dffb6c40f2b8bdce90d","0x5fc5360d0400a0fd4f2af552add042d716f1d168":"c85d18dc1e49769e01f9f88981176e213b2bc24d2f14d33a81d54bc06579f6db","0x6330d8c3178a418788df01a47479c0ce7ccf450b":"399ec4bc5b43db03486ceae11f9a6fc5c126427f8f8e10c90fed0c773f4325c6","0xa7bb1ac63bbab0c44316e6c8c455213441689167":"83968423e79f52e49251bd9ef2be646ce80c94ca4ce19589e063bc244811da54","0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d":"4413113a6f1ea0659d62f57c0c1d3ecd8fe2b73f011384c02990f214d9ca5d86","0xaf3d76f1834a1d425780943c99ea8a608f8a93f9":"399ec4bc5b43db03486ceae11f9a6fc5c126427f8f8e10c90fed0c773f4325c6","0xbfeb2e8adc8ad18878cb4c625e24030b9671e44d":"b1eca2bbe0352d7c2aa7ed3a17da5c0affaa0728821e9a68dd80eafbb3350096","0xc0d6457c16cc70d6790dd43521c899c87ce02f35":"399ec4bc5b43db03486ceae11f9a6fc5c126427f8f8e10c90fed0c773f4325c6","0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec":"399ec4bc5b43db03486ceae11f9a6fc5c126427f8f8e10c90fed0c773f4325c6","0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3":"206c5cf1f5288a1f18867d7cf7ba4084b02f42b8e7faeafc86a15e66fab2cc44","0xd5f3879160bc7c32ebb4dc785f8a4f505888de68":"399ec4bc5b43db03486ceae11f9a6fc5c126427f8f8e10c90fed0c773f4325c6","0xd60a5d14db690b7afad71f76b108071d7175597d":"ce0fd34a13b3237265e0cf7fadd9017a20011176d084feaa11e1d1acfed55cf1","0x3d5fdfdcc678115d3432742260ddc836385f310f":"a30e7e69b95caff7e3e0a7f5952284b1889bf3c005f12c60f1d2b9924e7aaa4e"},"event":"0x4201f41e3ba1277d820aad4985e01ee2ce147ccbfbfe4212cdc559a5bd0a4a4f"}, CH='0x1237', OWNER=C.owner, VAULT=C.vault, USD=C.usd, F=C.factory;
+const $=s=>document.getElementById(s), KEY='rh-stock-v1:'+CH+':'+OWNER+':'+VAULT;
+const empty='0x'+'0'.repeat(40), word=x=>x.substring(2).padStart(64,'0'), uint=x=>BigInt(x).toString(16).padStart(64,'0'), hx=x=>'0x'+BigInt(x).toString(16);
+const input=r=>'0x32e822e4'+word(r.pool)+uint(1), pair=r=>[USD,r.token].sort(), meta=(r,b)=>'0x'+pair(r).map(word).join('')+uint(b);
+const addr=x=>typeof x==='string'&&/^0x[0-9a-f]{40}$/i.test(x), hash=x=>typeof x==='string'&&/^0x[0-9a-f]{64}$/i.test(x);
+const eq=(x,y)=>typeof x==='string'&&typeof y==='string'&&x.toLowerCase()===y.toLowerCase();
+const fix=n=>{const s=n.toString().padStart(19,'0');return s.slice(0,-18)+'.'+s.slice(-18).replace(/0+$/,'').padEnd(6,'0')};
+const tell=(s,c='')=>{$('status').textContent=s;$('status').className=c};
+function requireOk(ok,msg){if(!ok)throw new Error(msg)}
+function asInt(x){requireOk(typeof x==='string'&&/^0x[0-9a-f]{1,64}$/i.test(x),'Invalid RPC number');return BigInt(x)}
+function findWallet(){
+ const p=window.rabby||window.ethereum?.providers?.find(q=>q.isRabby)||window.ethereum;
+ requireOk(p?.isRabby&&typeof p.request==='function'&&typeof p.on==='function','Enable Rabby on this page and reload.');return p;
+}
+let last=null,w=null, epoch=0, busy=false, halt=false, session=null, reviewed=false, reviewTime=0;
+const sent=new Map();
+function reset(){session=null;reviewed=false;halt=true;epoch++;draw();tell('Account or network changed. Sequence stopped. Check again before continuing.','alert')}
+function rpc(method,params=[]){return w.request({method,params})}
+async function identity(e){
+ const accounts=await rpc('eth_accounts'),chain=await rpc('eth_chainId');
+ requireOk(e===epoch&&asInt(chain)===4663n,'Select Robinhood Chain 4663 in Rabby and check again.');
+ requireOk(Array.isArray(accounts)&&accounts.length>0&&eq(accounts[0],OWNER),'Select the displayed hardware owner in Rabby.');
+}
+async function codeSha(address,block){
+ const s=await rpc('eth_getCode',[address,block]);
+ requireOk(typeof s==='string'&&/^0x([0-9a-f]{2})+$/i.test(s)&&s.length<100000,'Missing contract code.');
+ const data=Uint8Array.from(s.slice(2).match(/../g),h=>parseInt(h,16));
+ const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(n=>n.toString(16).padStart(2,'0')).join('');
+ requireOk(sha===C.code[address],'Contract code changed at '+address);
+}
+async function view(to,data,block){
+ const x=await rpc('eth_call',[{to,data:'0x'+data},block]);
+ requireOk(typeof x==='string'&&/^0x(?:[a-f0-9]{64})+$/i.test(x),'Contract read failed at '+to);
+ return x.toLowerCase();
+}
+async function one(to,data,b){const r=await view(to,data,b);requireOk(hash(r),'Invalid contract word');return BigInt(r)}
+async function is(to,data,expected,b){requireOk(await one(to,data,b)===BigInt(expected),'Unexpected '+data.slice(0,8)+' at '+to)}
+async function anchor(e){
+ await identity(e);
+ const b=await rpc('eth_getBlockByNumber',['latest',false]);
+ requireOk(b&&hash(b.hash)&&asInt(b.number)>=BigInt(C.height)&&Math.abs(Date.now()/1000-Number(asInt(b.timestamp)))<60,'Stale chain head. Refresh the wallet connection.');
+ const t=b.number;
+ await Promise.all([is(VAULT,'8da5cb5b',OWNER,t),is(VAULT,'e30c3978',0,t),is(VAULT,'2d2c5565',OWNER,t),is(VAULT,'5c975abb',0,t)]);
+ requireOk(await rpc('eth_getCode',[OWNER,t])==='0x','Owner account code changed. Stop.');
+ for(const a of [VAULT,F,USD])await codeSha(a,t);
+ await Promise.all([is(USD,'313ce567',6,t),is(VAULT,'5ed3a9bc'+word(USD),1,t)]);
+ const count=await one(VAULT,'4684bc02',t);requireOk(count>=3n&&count<=32n,'Unexpected tracked-token count');
+ return {b,t,count};
+}
+async function recheck(a,e){
+ const b=await rpc('eth_getBlockByNumber',[a.t,false]);
+ requireOk(b&&eq(b.hash,a.b.hash)&&Math.abs(Date.now()/1000-Number(asInt(b.timestamp)))<60,'Block changed or scan expired. Check again.');
+ await identity(e);
+}
+async function checkPool(r,a,full=true){
+ const {t}=a, p=r.pool,s=r.token, [x,y]=pair(r);
+ const [allowed,tracked,stored]=await Promise.all([one(VAULT,'f0bbcec4'+word(p),t),one(VAULT,'5ed3a9bc'+word(s),t),view(VAULT,'78dd6b55'+word(p),t)]);
+ requireOk(allowed<2n&&tracked<2n&&(!allowed||tracked===1n),'Permission or token tracking mismatch');
+ requireOk(stored===meta(r,allowed)||(!allowed&&stored==='0x'+'0'.repeat(192)),'Cached token order mismatch');
+ if(full){
+  for(const h of [p,s])await codeSha(h,t);
+  await Promise.all([is(VAULT,'4b18b371'+word(p),0,t),is(F,'1698ee82'+word(x)+word(y)+uint(500),p,t),is(p,'c45a0155',F,t),is(p,'0dfe1681',x,t)]);
+  await Promise.all([is(p,'d21220a7',y,t),is(p,'ddca3f43',500,t),is(p,'d0c93a7c',10,t),is(s,'313ce567',18,t)]);
+  await Promise.all([is(s,'5c975abb',0,t),is(s,'7706ba52',0,t),is(s,'a60bf13d',r.scale,t)]);
+  requireOk(await one(p,'1a686502',t)>0n,'No active liquidity for '+r.symbol);
+  const state=await view(p,'3850c7bd',t);
+  requireOk(state.length===450&&state.endsWith(uint(1)),'Pool is locked or unsupported.');
+ }
+ return {ok:allowed===1n,tracked:tracked===1n};
+}
+function tx(r){return {from:OWNER,to:VAULT,chainId:CH,value:'0x0',data:input(r)}}
+const CAP=50000000000000n;
+async function estimate(r,quote=null){
+ const obj=tx(r);
+ requireOk(await rpc('eth_call',[obj,'latest'])==='0x','Permission simulation failed for '+r.symbol);
+ const gas=asInt(await rpc('eth_estimateGas',[obj]));
+ const market=asInt(await rpc('eth_gasPrice'));
+ const price=quote?quote.price:(market*12n+9n)/10n;
+ requireOk(market>0n&&market<=price,'Gas price moved above the 20% buffer. Review again.');
+ requireOk(gas>0n&&price>0n&&gas<=400000n,'Invalid gas estimate.');
+ const limit=quote?quote.limit:(gas*13n+9n)/10n;
+ requireOk(gas<=limit,'Estimate now exceeds the reviewed gas limit. Check again.');
+ requireOk(limit*price<=CAP,'Fee above the page limit. No request sent.');
+ return {gas,price,limit,ceiling:limit*price};
+}
+function marker(){
+ const z=localStorage.getItem(KEY);if(z===null)return null;
+ const a=JSON.parse(z);
+ requireOk(C.rows.some(r=>r.pool===a.pool)&&(a.hash===null||hash(a.hash))&&Number.isSafeInteger(a.when)&&a.when>0&&asInt(a.head)>=BigInt(C.height)&&asInt(a.nonce)<2n**64n&&asInt(a.gas)>0n&&asInt(a.gas)<=520000n&&asInt(a.price)>0n&&asInt(a.gas)*asInt(a.price)<=CAP,'Invalid local progress record. Verify in the wallet.');
+ return a;
+}
+function mark(rec){
+ const item=JSON.stringify(rec);localStorage.setItem(KEY,item);
+ requireOk(localStorage.getItem(KEY)===item,'Cannot persist progress safely.');
+}
+function clear(rec){
+ requireOk(JSON.stringify(marker())===JSON.stringify(rec),'Local progress changed. Check the wallet before continuing.');
+ localStorage.removeItem(KEY);
+}
+function signedRequest(z,r,rec){
+ requireOk(z&&eq(z.hash,rec.hash)&&eq(z.to,VAULT)&&eq(z.from,OWNER)&&asInt(z.value)===0n&&eq(z.input,input(r))&&!z.authorizationList&&asInt(z.nonce)===asInt(rec.nonce),'Wallet transaction changed. Inspect it before continuing.');
+ if(z.chainId!=null)requireOk(asInt(z.chainId)===4663n,'Unexpected transaction chain.');
+ else requireOk(asInt(z.v)===9361n||asInt(z.v)===9362n,'Missing chain proof.');
+}
+function paidFee(z,rc,rec){
+ const full=asInt(z.maxFeePerGas??z.gasPrice),paid=asInt(rc.effectiveGasPrice??z.gasPrice),limit=asInt(rec.gas),price=asInt(rec.price);
+ requireOk(asInt(z.gas)<=limit&&full<=price&&paid<=full&&asInt(rc.gasUsed)<=asInt(z.gas)&&asInt(rc.gasUsed)*paid<=limit*price,'The wallet changed the reviewed fee limits. Check activity and review again.');
+}
+async function confirmed(r,rec,e,wait=true){
+ const h=rec.hash;
+ for(let i=0;i<(wait?90:1);i++){
+  if(i)await new Promise(ok=>setTimeout(ok,2000));
+  await identity(e);
+  const rc=await rpc('eth_getTransactionReceipt',[h]);
+  if(!rc)continue;
+  requireOk(eq(rc.transactionHash,h)&&eq(rc.to,VAULT)&&eq(rc.from,OWNER)&&hash(rc.blockHash),'Receipt mismatch. Check the wallet before continuing.');
+  const number=asInt(rc.blockNumber);
+  if(asInt(await rpc('eth_blockNumber'))<number+5n)continue;
+  const b=await rpc('eth_getBlockByNumber',[rc.blockNumber,false]);
+  requireOk(b&&eq(b.hash,rc.blockHash)&&number>=asInt(rec.head),'Receipt is no longer canonical.');
+  const z=await rpc('eth_getTransactionByHash',[h]);
+  signedRequest(z,r,rec);
+  requireOk(eq(z.blockHash,rc.blockHash)&&asInt(z.blockNumber)===number,'Transaction block mismatch.');
+  await identity(e);
+  if(asInt(rc.status)===0n){
+   clear(rec);throw new Error('The '+r.symbol+' transaction reverted. Gas was spent. Check again and review any further requests.');
+  }
+  requireOk(asInt(rc.status)===1n,'Receipt status missing.');
+  const list=rc.logs.filter(x=>eq(x.topics?.[0],C.event));
+  const x=list[0];
+  requireOk(list.length===1&&x&&!x.removed&&eq(x.address,VAULT)&&x.topics.length===2&&eq(x.topics[1],'0x'+word(r.pool))&&eq(x.data,'0x'+uint(1)+pair(r).map(word).join('')),'Pool event mismatch.');
+  const a=await anchor(e);
+  requireOk((await checkPool(r,a,false)).ok,'Permission not confirmed on chain.');
+  await recheck(a,e);
+  sent.set(r.pool,h);clear(rec);paidFee(z,rc,rec);return;
+ }
+ throw new Error('Waiting for a canonical receipt and five more blocks. Use Check again. No automatic retry.');
+}
+async function recover(e,abandon=false){
+ const rec=marker();if(!rec)return;
+ const r=C.rows.find(x=>x.pool===rec.pool);
+ if(rec.hash){
+  const rc=await rpc('eth_getTransactionReceipt',[rec.hash]),z=await rpc('eth_getTransactionByHash',[rec.hash]);
+  if(rc||z){await confirmed(r,rec,e,false);return}
+ }
+ const a=await anchor(e),state=await checkPool(r,a);
+ await recheck(a,e);
+ if(state.ok&&rec.hash===null){
+  requireOk(asInt(await rpc('eth_getTransactionCount',[OWNER,'latest']))>asInt(rec.nonce),'Approval observed without the expected nonce. Check wallet activity.');
+  clear(rec);throw new Error('Permission now visible without a receipt hash. Check the wallet and refresh before a new review.');
+ }
+ requireOk(!state.ok,'The recorded hash is missing but the pool is allowed. Inspect wallet activity.');
+ requireOk(Date.now()-rec.when>=120000&&asInt(a.t)>=asInt(rec.head)+5n,'Wallet response unknown. Check wallet activity, wait two minutes and check again.');
+ const pending=asInt(await rpc('eth_getTransactionCount',[OWNER,'pending']));
+ requireOk(pending===asInt(rec.nonce)&&pending===asInt(await rpc('eth_getTransactionCount',[OWNER,'latest'])),'Owner nonce changed or a transaction is pending. Inspect wallet activity. No retries.');
+ await identity(e);
+ if(!abandon){
+  $('release').hidden=false;
+  throw new Error('No '+r.symbol+' permission or pending transaction was found at the same nonce. Check the hardware device and wallet activity for any open request. Clear only if none remains.');
+ }
+ if(rec.hash)requireOk(await rpc('eth_getTransactionReceipt',[rec.hash])===null&&await rpc('eth_getTransactionByHash',[rec.hash])===null,'A transaction appeared. Check again.');
+ await identity(e);
+ clear(rec);
+ throw new Error('Unconfirmed request cleared after rechecking the unchanged nonce. Check again to review from scratch.');
+}
+async function scan(e){
+ session=null;reviewed=false;draw();
+ await identity(e);await recover(e);
+ const a=await anchor(e),rows=[];let needed=0n,total=0n;
+ for(const r of C.rows){
+  tell('Checking '+r.symbol+' / USDG and V1 at block '+Number(asInt(a.t))+'…');
+  const st=await checkPool(r,a);
+  if(!st.tracked)needed++;
+  if(!st.ok){st.quote=await estimate(r);total+=st.quote.ceiling}
+  rows.push({...r,...st});
+ }
+ requireOk(a.count+needed<=32n,'The withdrawal list has insufficient space.');
+ requireOk(asInt(await rpc('eth_getBalance',[OWNER,'pending']))>=total,'Insufficient ETH for the estimated gas limits.');
+ await recheck(a,e);
+ session={rows,block:a.t,total};last=session;draw();
+ tell(total?'Verified seven pools. Review the pending requests and their maximum fees.':'All seven permissions are confirmed on Robinhood Chain.','good');
+}
+async function next(r,e){
+ requireOk(!marker(),'An earlier request still needs verification.');
+ const a=await anchor(e),st=await checkPool(r,a);
+ if(st.ok){await recheck(a,e);return}
+ requireOk(st.tracked||a.count<32n,'No withdrawal token slot.');
+ const q=await estimate(r,r.quote);
+ requireOk(q.ceiling<=r.quote.ceiling,'Gas increased above the reviewed ceiling. Check again.');
+ const bal=asInt(await rpc('eth_getBalance',[OWNER,'pending']));
+ requireOk(bal>=q.ceiling,'Insufficient ETH for this approval.');
+ const pending=asInt(await rpc('eth_getTransactionCount',[OWNER,'pending']));
+ requireOk(pending===asInt(await rpc('eth_getTransactionCount',[OWNER,'latest'])),'The owner has a pending transaction. Wait, then check again.');
+ await recheck(a,e);
+ requireOk(!halt&&epoch===e,'Stopped before the next wallet request.');
+ const obj={...tx(r),gas:hx(q.limit),gasPrice:hx(q.price)};
+ tell('Confirm '+r.symbol+' / USDG on the hardware device. Pool '+r.display+' · 0 ETH · maximum network fee '+fix(q.ceiling)+' ETH.','alert');
+ const rec={pool:r.pool,hash:null,when:Date.now(),nonce:hx(pending),head:a.t,gas:obj.gas,price:obj.gasPrice};mark(rec);
+ let h;
+ try{h=await rpc('eth_sendTransaction',[obj])}
+ catch(error){if(error?.code===4001){clear(rec);throw new Error('Request declined. Earlier approvals remain in place. Check again to resume.')}throw new Error('Unconfirmed wallet response. Inspect wallet activity before continuing.')}
+ requireOk(hash(h),'Invalid transaction hash. Check the wallet.');rec.hash=h;mark(rec);
+ tell(r.symbol+' submitted · '+h+'. Waiting for its receipt.');await confirmed(r,rec,e);
+}
+async function sequence(e){
+ requireOk(reviewed&&session&&Date.now()-reviewTime<120000&&!halt,'Review expired. Check again.');
+ reviewed=false;const current=session;
+ for(const r of current.rows){
+  if(halt||epoch!==e)break;
+  if(r.ok)continue;
+  tell('Rechecking '+r.symbol+' before requesting a signature…');
+  await next(r,e);r.ok=true;draw();
+ }
+ if(halt||e!==epoch){session=null;tell('Sequence stopped. Check again to read current permissions.');return}
+ await scan(e);
+}
+function add(node,tag,value,cls=''){const item=document.createElement(tag);item.textContent=value;item.className=cls;node.appendChild(item)}
+function draw(){
+ const all=session?.rows||last?.rows||C.rows, verified=all.filter(r=>r.ok).length;
+ $('rows').replaceChildren();
+ for(const r of all){
+  const row=document.createElement('div');row.className='detail';
+  add(row,'b',r.symbol+' / USDG');add(row,'span',r.isin,'isin hint');add(row,'code',r.display,'addr');
+  add(row,'span',r.ok?'—':r.quote?String(r.quote.gas):'—','amount');
+  add(row,'span',session?(r.ok?'Allowed':'Pending'):last?(r.ok?'Last allowed':'Recheck'):'Unchecked','tag '+(r.ok&&session?'good':session?'alert':''));
+  $('rows').appendChild(row)
+ }
+ $('progress').textContent=session?verified+' of 7 allowed':last?verified+' last seen allowed':'7 pools · unchecked';
+ $('snapshot').textContent=session?'Checked at block '+Number(asInt(session.block)):last?'Previous results · check required':'Check required';
+ $('connect').hidden=!!w;$('refresh').disabled=busy||!w;$('connect').disabled=busy;
+ $('verify').disabled=busy||!session||verified===7;
+ $('verify').textContent=reviewed?'Start '+(7-verified)+' separate confirmation'+(verified===6?'':'s'):'Review pending pools';
+ $('verify').className=reviewed?'act':'';
+ $('payloads').textContent=all.map(r=>r.symbol+' / USDG     '+r.isin+'\nToken '+r.token+'\nPool  '+r.display+'\nData  '+input(r)+(sent.has(r.pool)?'\nVerified transaction '+sent.get(r.pool):'')).join('\n\n');
+}
+async function task(action){
+ if(busy)return;busy=true;$('release').hidden=true;draw();
+ try{
+  requireOk(window===window.top&&location.origin==='https://mhoc63.github.io'&&location.pathname==='/desk-console/rh-v1-stock-pools.html'&&window.isSecureContext&&navigator.locks&&crypto.subtle,'Open the original HTTPS desk page in its own desktop tab with Rabby.');
+  await navigator.locks.request(KEY,{ifAvailable:true},async lock=>{
+   requireOk(lock,'Another copy is busy. Use one tab.');
+   halt=false;const e=epoch;await action(e)
+  })
+ }catch(err){session=null;reviewed=false;tell(err?.message||'Stopped. Inspect wallet activity.','alert')}
+ finally{busy=false;$('stop').hidden=true;draw()}
+}
+$('connect').onclick=()=>task(async()=>{
+ const p=findWallet();await p.request({method:'eth_requestAccounts'});w=p;
+ for(const event of ['accountsChanged','chainChanged','disconnect'])w.on(event,reset);
+ await scan(epoch)
+});
+$('refresh').onclick=()=>task(scan);
+$('release').onclick=()=>task(async e=>{session=null;reviewed=false;await identity(e);await recover(e,true)});
+$('stop').onclick=()=>{halt=true;tell('Stopping after the current request. Reject it on the device if it has not been signed.','alert')};
+$('verify').onclick=()=>{
+ if(!session||busy)return;
+ if(!reviewed){
+  reviewed=true;reviewTime=Date.now();draw();
+  tell('Review '+session.rows.filter(r=>!r.ok).map(r=>r.symbol).join(', ')+'. Separate zero-value transactions, one at a time. Combined fee limit '+fix(session.total)+' ETH including 20% price headroom. Reject changes on the device.','alert');return
+ }
+ $('stop').hidden=false;return task(sequence)
+};
+draw();
+</script>
+</body></html>
