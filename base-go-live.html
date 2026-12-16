@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';" />
+<title>Base UniswapX Maker — 2-Step Go-Live</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --bd:#30363d; --tx:#e6edf3; --mut:#8b949e; --ok:#2ea043; --ac:#2f81f7; --warn:#d29922; --err:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--tx); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:780px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:22px; }
+  .sub { color:var(--mut); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:18px 20px; margin-bottom:16px; }
+  .card h2 { margin:0 0 10px; font-size:16px; display:flex; align-items:center; gap:8px; }
+  .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:#1f6feb33; color:#79c0ff; border:1px solid #388bfd55; }
+  .badge.ok { background:#2ea04333; color:#56d364; border-color:#2ea04366; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  .kv { display:grid; grid-template-columns:165px 1fr; gap:6px 12px; font-size:13px; margin:10px 0; }
+  .k { color:var(--mut); }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; word-break:break-all; font-size:12.5px; }
+  button { cursor:pointer; border:1px solid var(--bd); background:var(--ac); color:#fff; font-weight:600; padding:10px 16px; border-radius:8px; font-size:14px; }
+  button.sec { background:#21262d; color:var(--tx); }
+  button.ok { background:var(--ok); border-color:#2ea043; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input[type=text] { background:#0d1117; color:var(--tx); border:1px solid var(--bd); border-radius:6px; padding:8px 10px; font-size:14px; width:140px; }
+  pre { background:#0d1117; border:1px solid var(--bd); border-radius:8px; padding:12px; overflow:auto; font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+  .status { margin-top:10px; padding:10px 12px; border-radius:8px; font-size:13px; background:#0d1117; border:1px solid var(--bd); }
+  .status.ok { border-color:#2ea043; color:#56d364; }
+  .status.err { border-color:#f85149; color:#ff7b72; }
+  .status.warn { border-color:#d29922; color:#e3b341; }
+  .bal-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+  .bal { background:#0d1117; border:1px solid var(--bd); border-radius:8px; padding:10px 12px; }
+  .bal .lbl { font-size:11px; color:var(--mut); }
+  .bal .val { font-size:16px; font-weight:700; margin-top:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Base UniswapX Maker — 2-Step Go-Live</h1>
+  <p class="sub">Stage 1 Canary (Class N zero-loss ValueGuard, 1-hour MevVault, 1-key OperatorApproval)</p>
+
+  <div class="card">
+    <h2>Wallet Connection <span id="connBadge" class="badge">Not connected</span></h2>
+    <div class="kv">
+      <div class="k">Required Signer</div><div class="mono">0xf64c86a778b4a398a0e08565e2a77c91c88ce895</div>
+      <div class="k">Connected Account</div><div id="acct" class="mono">—</div>
+      <div class="k">Active Network</div><div id="net" class="mono">—</div>
+      <div class="k">Base MevVault</div><div class="mono">0x639bc14153fb3a894d2a1c5ab223f868fc3d409f</div>
+      <div class="k">Hot Executor (0.01 ETH)</div><div class="mono">0xbf6570ca25cc087d371e6a5c43a6b592465ebbea</div>
+    </div>
+    <div class="row">
+      <button id="btnConnect">Connect Rabby (Base Mainnet)</button>
+      <button id="btnRefresh" class="sec" disabled>Refresh Vault Balances</button>
+    </div>
+    <div id="connMsg" class="status">Connect with <code>0xf64c86a778b4a398a0e08565e2a77c91c88ce895</code> on Base (Chain ID 8453).</div>
+  </div>
+
+  <div class="card">
+    <h2>Step 1 — Fund Base MevVault Inventory <span id="fundBadge" class="badge">Checking</span></h2>
+    <p style="margin:0 0 8px;color:var(--mut)">
+      Send working inventory (USDC and/or WETH) into <code>0x639bc14153fb3a894d2a1c5ab223f868fc3d409f</code> before first live start so the initial balance becomes the zero-exposure baseline. You can use the buttons below or send directly from Rabby.
+    </p>
+    <div class="bal-grid">
+      <div class="bal"><div class="lbl">Vault USDC</div><div id="bUsdc" class="val">—</div></div>
+      <div class="bal"><div class="lbl">Vault WETH</div><div id="bWeth" class="val">—</div></div>
+      <div class="bal"><div class="lbl">Vault cbBTC</div><div id="bCbbtc" class="val">—</div></div>
+    </div>
+    <div class="row">
+      <input id="amtUsdc" type="text" value="500" />
+      <button id="btnSendUsdc" class="sec" disabled>Send USDC to Vault</button>
+      <input id="amtWeth" type="text" value="0.3" />
+      <button id="btnSendWeth" class="sec" disabled>Send WETH to Vault</button>
+      <input id="amtCbbtc" type="text" value="0.02" />
+      <button id="btnSendCbbtc" class="sec" disabled>Send cbBTC to Vault</button>
+    </div>
+    <div id="fundMsg" class="status">Class N enforces zero loss on-chain; worst-case loss is revert gas only (capped at $15/day).</div>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 — Sign 1-Key Live OperatorApproval <span id="sigBadge" class="badge">Pending</span></h2>
+    <div class="kv">
+      <div class="k">Policy Mode</div><div class="mono">Class N (allow_class_i = false, zero-loss on-chain guard)</div>
+      <div class="k">Risk Limits</div><div class="mono">max $1,000/fill · $15/day revert gas · $50/day total gas · $150/day loss · max 1 pending</div>
+      <div class="k">Approval Window</div><div class="mono">epochs [1, 20] · expires_ms=1798660610353</div>
+      <div class="k">EIP-191 Digest</div><div class="mono">0x43d10719cf4e66ebb987345b9808f4386f473fe9d1843f42e1ba7f0d315bbb2a</div>
+    </div>
+    <details style="margin:8px 0">
+      <summary style="cursor:pointer;color:var(--mut)">Inspect exact EIP-191 message to sign</summary>
+      <pre id="msgPre"></pre>
+    </details>
+    <div class="row">
+      <button id="btnSign" class="ok" disabled>Sign Base Live Approval in Rabby</button>
+      <button id="btnCopy" class="sec" disabled>Copy Signature</button>
+    </div>
+    <pre id="sigOut" style="display:none"></pre>
+    <div id="sigMsg" class="status">After signing, click <b>Copy Signature</b> and paste it into chat — I will attach it, initialize the custody store, and start <code>ux-base --live</code>.</div>
+  </div>
+</div>
+
+<script>
+const CONFIG = {"treasury": "0xf64c86a778b4a398a0e08565e2a77c91c88ce895", "vault": "0x639bc14153fb3a894d2a1c5ab223f868fc3d409f", "hot": "0xbf6570ca25cc087d371e6a5c43a6b592465ebbea", "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "weth": "0x4200000000000000000000000000000000000006", "cbbtc": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf", "message": "UniswapX Live Maker Approval v1\nchain_id: 8453\nvault: 0x639bc14153fb3a894d2a1c5ab223f868fc3d409f\nleg_engine: 0x53fff62efe89c01e462321dad5c413d04336836f\nhot_executor: 0xbf6570ca25cc087d371e6a5c43a6b592465ebbea\ntransport_policy: 0xc0fc0a953abde39c5966095728ed04ac175658f66af944dd1af4954ea038f28b\npolicy: 0x97db4ab869972a5ea6177cc1d0e0902b97961b8e65c911ad252af2074a977426\nconfig: 0xdab1bd5401f85b8d2b282d3d8d9dd7fcf58b9db33b688f71dd061571fd92d6fb\nlimits: 0x1220b6cd52ef8cc45b7cfa0eeb23392bf1cc8d15e69be32106fb09564965e309\nreactors: 0xc51f978172af1dc51a91da1bf5ec9944ee0ca14cb09c34c1cfe2cc7e23093bb1\nmin_epoch: 1\nmax_epoch: 20\nissued_ms: 1797451010353\nexpires_ms: 1798660610353", "digest": "0x43d10719cf4e66ebb987345b9808f4386f473fe9d1843f42e1ba7f0d315bbb2a"};
+const $ = id => document.getElementById(id);
+$("msgPre").textContent = CONFIG.message;
+
+let account = null;
+let chainId = null;
+
+function setStatus(el, text, cls="") {
+  el.className = "status" + (cls ? " " + cls : "");
+  el.textContent = text;
+}
+
+function pad32(hexNo0x) {
+  return hexNo0x.padStart(64, "0");
+}
+
+function parseUnits(str, dec) {
+  const s = String(str).trim();
+  if (!/^\d+(\.\d+)?$/.test(s)) throw new Error("Invalid decimal amount: " + s);
+  const [w, f = ""] = s.split(".");
+  if (f.length > dec) throw new Error("Too many decimals (max " + dec + ")");
+  const full = w + f.padEnd(dec, "0");
+  const val = BigInt(full);
+  if (val <= 0n) throw new Error("Amount must be > 0");
+  return val;
+}
+
+function fmtUnits(rawBig, dec, dp=4) {
+  const base = 10n ** BigInt(dec);
+  const whole = rawBig / base;
+  const frac = (rawBig % base).toString().padStart(dec, "0").slice(0, dp).replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : `${whole}`;
+}
+
+async function ethCall(to, data) {
+  return window.ethereum.request({ method: "eth_call", params: [{ to, data }, "latest"] });
+}
+
+async function refreshBalances() {
+  if (!window.ethereum || chainId !== 8453) return;
+  try {
+    const sel = "0x70a08231" + pad32(CONFIG.vault.slice(2).toLowerCase());
+    const [u, w, b] = await Promise.all([
+      ethCall(CONFIG.usdc, sel),
+      ethCall(CONFIG.weth, sel),
+      ethCall(CONFIG.cbbtc, sel),
+    ]);
+    const uVal = BigInt(u), wVal = BigInt(w), bVal = BigInt(b);
+    $("bUsdc").textContent = fmtUnits(uVal, 6, 2) + " USDC";
+    $("bWeth").textContent = fmtUnits(wVal, 18, 5) + " WETH";
+    $("bCbbtc").textContent = fmtUnits(bVal, 8, 6) + " cbBTC";
+    const funded = uVal > 0n || wVal > 0n || bVal > 0n;
+    $("fundBadge").textContent = funded ? "Funded" : "Empty (0)";
+    $("fundBadge").className = funded ? "badge ok" : "badge";
+  } catch (e) {
+    setStatus($("fundMsg"), "Balance read failed: " + (e.message || e), "warn");
+  }
+}
+
+function updateButtons() {
+  const rightAcct = account && account.toLowerCase() === CONFIG.treasury.toLowerCase();
+  const rightChain = chainId === 8453;
+  const ok = rightAcct && rightChain;
+  $("btnRefresh").disabled = !rightChain;
+  $("btnSendUsdc").disabled = !ok;
+  $("btnSendWeth").disabled = !ok;
+  $("btnSendCbbtc").disabled = !ok;
+  $("btnSign").disabled = !rightAcct;
+  if (ok) {
+    $("connBadge").textContent = "Ready (Base 8453)";
+    $("connBadge").className = "badge ok";
+    setStatus($("connMsg"), "Connected as TREASURY on Base Mainnet.", "ok");
+  } else if (account && !rightAcct) {
+    $("connBadge").textContent = "Wrong Wallet";
+    $("connBadge").className = "badge";
+    setStatus($("connMsg"), "Switch Rabby account to " + CONFIG.treasury + " (currently " + account + ").", "err");
+  } else if (account && !rightChain) {
+    $("connBadge").textContent = "Wrong Network";
+    $("connBadge").className = "badge";
+    setStatus($("connMsg"), "Switch Rabby network to Base Mainnet (8453).", "warn");
+  }
+}
+
+async function connect() {
+  if (!window.ethereum) {
+    setStatus($("connMsg"), "No injected Ethereum wallet found. Open this page in Brave with Rabby unlocked.", "err");
+    return;
+  }
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    account = accounts[0] || null;
+    $("acct").textContent = account || "—";
+    let cidHex = await window.ethereum.request({ method: "eth_chainId" });
+    chainId = parseInt(cidHex, 16);
+    if (chainId !== 8453) {
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] });
+        cidHex = await window.ethereum.request({ method: "eth_chainId" });
+        chainId = parseInt(cidHex, 16);
+      } catch (_) {}
+    }
+    $("net").textContent = chainId === 8453 ? "Base Mainnet (8453)" : ("Chain ID " + chainId);
+    updateButtons();
+    await refreshBalances();
+  } catch (e) {
+    setStatus($("connMsg"), "Connect failed: " + (e.message || e), "err");
+  }
+}
+
+async function sendErc20(symbol, tokenAddr, decimals, inputId) {
+  try {
+    const liveCid = parseInt(await window.ethereum.request({ method: "eth_chainId" }), 16);
+    if (liveCid !== 8453) {
+      throw new Error("Rabby is not on Base Mainnet (8453) — switch network first.");
+    }
+    const raw = parseUnits($(inputId).value, decimals);
+    // transfer(address,uint256) = 0xa9059cbb
+    const data = "0xa9059cbb" + pad32(CONFIG.vault.slice(2).toLowerCase()) + pad32(raw.toString(16));
+    setStatus($("fundMsg"), `Confirm ${$(inputId).value} ${symbol} transfer to Base MevVault in Rabby...`, "warn");
+    const txHash = await window.ethereum.request({
+      method: "eth_sendTransaction",
+      params: [{ from: account, to: tokenAddr, data }],
+    });
+    setStatus($("fundMsg"), `Submitted ${symbol} funding tx: ${txHash}. Waiting 4s to refresh vault balances...`, "ok");
+    setTimeout(refreshBalances, 4000);
+  } catch (e) {
+    setStatus($("fundMsg"), `${symbol} transfer aborted: ` + (e.message || e), "err");
+  }
+}
+
+async function signApproval() {
+  try {
+    setStatus($("sigMsg"), "Confirm the OperatorApproval personal_sign prompt in Rabby...", "warn");
+    const msgHex = "0x" + Array.from(new TextEncoder().encode(CONFIG.message)).map(b => b.toString(16).padStart(2, "0")).join("");
+    const sig = await window.ethereum.request({
+      method: "personal_sign",
+      params: [msgHex, account],
+    });
+    if (!/^0x[0-9a-fA-F]{130}$/.test(sig)) {
+      throw new Error("Unexpected signature format: " + sig);
+    }
+    $("sigOut").style.display = "block";
+    $("sigOut").textContent = sig;
+    $("btnCopy").disabled = false;
+    $("sigBadge").textContent = "Signed";
+    $("sigBadge").className = "badge ok";
+    setStatus($("sigMsg"), "Signed! Click 'Copy Signature' and paste it into chat.", "ok");
+  } catch (e) {
+    setStatus($("sigMsg"), "Sign failed: " + (e.message || e), "err");
+  }
+}
+
+$("btnConnect").onclick = connect;
+$("btnRefresh").onclick = refreshBalances;
+$("btnSendUsdc").onclick = () => sendErc20("USDC", CONFIG.usdc, 6, "amtUsdc");
+$("btnSendWeth").onclick = () => sendErc20("WETH", CONFIG.weth, 18, "amtWeth");
+$("btnSendCbbtc").onclick = () => sendErc20("cbBTC", CONFIG.cbbtc, 8, "amtCbbtc");
+$("btnSign").onclick = signApproval;
+$("btnCopy").onclick = async () => {
+  await navigator.clipboard.writeText($("sigOut").textContent.trim());
+  setStatus($("sigMsg"), "Copied signature to clipboard — paste it into chat!", "ok");
+};
+
+if (window.ethereum) {
+  window.ethereum.on("accountsChanged", accs => { account = accs[0] || null; $("acct").textContent = account || "—"; updateButtons(); });
+  window.ethereum.on("chainChanged", hex => { chainId = parseInt(hex, 16); $("net").textContent = chainId === 8453 ? "Base Mainnet (8453)" : ("Chain ID " + chainId); updateButtons(); refreshBalances(); });
+}
+</script>
+</body>
+</html>
