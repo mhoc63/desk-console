@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.atlas.layerzero.network;" />
+<title>ATLAS USDT Internal Transfer — 0xf64C…E895 → Taker Sub-Account</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel2: #181f2e;
+    --border: #263147;
+    --text: #e6ecf5;
+    --muted: #8b9bb4;
+    --accent: #4ea1ff;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 10px 0; font-size: 15px; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px;
+  }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel2); color: var(--muted);
+  }
+  .badge.ok { color: #86efac; border-color: #166534; background: #052e16; }
+  .badge.warn { color: #fde68a; border-color: #92400e; background: #451a03; }
+  .badge.err { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+  .mono { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+  .big-num { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  input {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 14px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  input[readonly] { color: #b7c6de; background: #0d121c; }
+  button {
+    background: var(--accent); color: #06101f; border: none; border-radius: 6px;
+    padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.secondary {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border); font-weight: 600;
+  }
+  button.chip {
+    background: var(--panel2); color: var(--accent); border: 1px solid #2e456d;
+    padding: 5px 10px; font-size: 12px; font-weight: 600;
+  }
+  .kv { display: grid; grid-template-columns: 145px 1fr; gap: 6px 10px; font-size: 13px; margin-top: 8px; }
+  .kv .k { color: var(--muted); }
+  .note {
+    background: #101929; border-left: 3px solid var(--accent); padding: 10px 12px;
+    border-radius: 4px; font-size: 12.5px; color: #c7d6ec; margin: 10px 0 0;
+  }
+  .note.ok { border-left-color: var(--ok); background: #071e12; color: #bbf7d0; }
+  .note.err { border-left-color: var(--err); background: #260a0a; color: #fecaca; }
+  .log {
+    background: #070a0f; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: var(--mono); font-size: 12px; max-height: 260px;
+    overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .ok-txt { color: #86efac; }
+  .warn-txt { color: #fde68a; }
+  .err-txt { color: #fca5a5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ATLAS USDT Internal Transfer</h1>
+      <div class="sub">Main Wallet → Live Taker Sub-Account · Single EIP-712 signature in Brave + Rabby · Zero private keys leave your wallet</div>
+    </div>
+    <div class="row">
+      <button id="btnConnect">1. Connect Rabby</button>
+      <button id="btnRefresh" class="secondary">Refresh</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card" style="margin-bottom:0">
+      <h2>Main Wallet (Source) <span id="mainBadge" class="badge">Loading…</span></h2>
+      <div class="big-num" id="mainUsdtBig">—</div>
+      <div class="sub">Available Cross USDT</div>
+      <div class="kv">
+        <div class="k">Address</div><div class="mono">0xf64C86a778B4A398a0e08565e2A77C91c88cE895</div>
+        <div class="k">Total Equity</div><div class="mono" id="mainEquity">—</div>
+        <div class="k">Next Bound Nonce</div><div class="mono" id="mainNonce">—</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <h2>Taker Sub-Account (Dest) <span id="subBadge" class="badge">Loading…</span></h2>
+      <div class="big-num" id="subEquityBig">—</div>
+      <div class="sub">Live Sub-Account Equity</div>
+      <div class="kv">
+        <div class="k">Address</div><div class="mono">0x2a56a8bc5c6bb04fcdf70dc6dbaa4eca4f68469e</div>
+        <div class="k">Cross USDT Cash</div><div class="mono" id="subUsdt">—</div>
+        <div class="k">Free Margin</div><div class="mono" id="subFreeMargin">—</div>
+        <div class="k">Open Positions</div><div class="mono" id="subPosCount">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Wallet Connection <span id="walletBadge" class="badge warn">Disconnected</span></h2>
+    <div class="kv">
+      <div class="k">Expected Owner</div><div class="mono">0xf64C86a778B4A398a0e08565e2A77C91c88cE895</div>
+      <div class="k">Connected Wallet</div><div class="mono" id="connAddr">—</div>
+      <div class="k">Provider / Chain</div><div class="mono" id="connMeta">—</div>
+    </div>
+    <div class="note">
+      No network switch needed: ATLAS Typed EIP-712 accepts your current EVM chainId in Rabby (Ethereum <code>1</code>, Arbitrum <code>42161</code>, etc.) and submits directly to <code>https://api.atlas.layerzero.network/seq/tx</code>.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Transfer USDT (Main → Taker Sub-Account) <span id="xferBadge" class="badge">Ready</span></h2>
+    <div class="sub">Signs <code>InternalTransfer</code> (selector <code>0x9bf9</code>, <code>assetId: 1</code> USDT, scale <code>10^12</code>, 64 zero-byte memo). Gas-free and instant on ATLAS sequencer.</div>
+
+    <div class="row" style="margin-top:10px; align-items:flex-end">
+      <div style="width:240px">
+        <label for="xferAmount">USDT Amount</label>
+        <input id="xferAmount" value="40000" inputmode="decimal" autocomplete="off" />
+      </div>
+      <div class="row" style="padding-bottom:2px">
+        <button id="btnFill40k" class="chip" type="button">40,000</button>
+        <button id="btnFillMax" class="chip" type="button">Max Main USDT</button>
+      </div>
+      <div style="flex:1; min-width:280px">
+        <label for="xferDest">Destination Sub-Account (locked to live atlas-taker)</label>
+        <input id="xferDest" value="0x2a56a8bc5c6bb04fcdf70dc6dbaa4eca4f68469e" readonly />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button id="btnTransfer">2. Sign &amp; Transfer USDT</button>
+    </div>
+    <div id="resultBanner" class="note" style="display:none"></div>
+  </div>
+
+  <div class="card">
+    <h2>Execution Log <button id="btnClearLog" class="secondary" style="padding:4px 10px; font-size:11px">Clear</button></h2>
+    <div id="logBox" class="log"></div>
+  </div>
+</div>
+
+<script>
+// =============================================================================
+// Self-contained ATLAS Protocol Codec & EIP-712 Signer (Zero External CDNs)
+// Copied verbatim from mainnet-proven 2026-12-13-atlas-onboarding-0xf64c.html
+// =============================================================================
+const ATLAS_API = "https://api.atlas.layerzero.network";
+const ATLAS_CHAIN_ID = 33003;
+const TX_DOMAIN_SALT = "0xb7d6c242d4540c764ba9e759f9bb318a9ca9c855fed6042f495d287cb9cd8d7b";
+const EXPECTED_OWNER = "0xf64C86a778B4A398a0e08565e2A77C91c88cE895";
+const TAKER_KEY_0 = "0xC8A91a61f0093C1B2b48648f2d959476d741F2F2";
+const TAKER_KEY_1 = "0x5AaA47374a59Ec51f7E5E62f5c99C46E01c4bb22";
+
+const SELECTOR = {
+  INTERNAL_TRANSFER: new Uint8Array([0x9b, 0xf9]),
+  STAKE:             new Uint8Array([0x44, 0x72]),
+  SET_INSTRUCTION_KEY: new Uint8Array([0xef, 0x2b]),
+  CREATE_SUB_ACCOUNT:  new Uint8Array([0x07, 0x64]),
+  SET_STP_LEVEL:       new Uint8Array([0xd9, 0xd6]),
+};
+
+const SECP256K1_HALF_N = BigInt("0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0");
+
+// --- Pure BigInt Keccak-256 (LFSR RC + dynamic RHO; zero external deps) ---
+const KECCAK_RC = (() => {
+  let r = 1;
+  const out = [];
+  for (let i = 0; i < 24; i++) {
+    let rc = 0n;
+    for (let j = 0; j < 7; j++) {
+      r = ((r << 1) ^ ((r >> 7) * 0x71)) & 0xff;
+      if (r & 2) rc ^= 1n << BigInt((1 << j) - 1);
+    }
+    out.push(rc);
+  }
+  return out;
+})();
+
+const KECCAK_RHO = (() => {
+  const m = Array.from({ length: 5 }, () => new Array(5).fill(0));
+  let x = 1, y = 0;
+  for (let t = 0; t < 24; t++) {
+    m[x][y] = (((t + 1) * (t + 2)) / 2) % 64;
+    const nx = y, ny = (2 * x + 3 * y) % 5;
+    x = nx; y = ny;
+  }
+  return m;
+})();
+
+const MASK64 = (1n << 64n) - 1n;
+function rol64(v, n) {
+  const nb = BigInt(n);
+  if (nb === 0n) return v;
+  return ((v << nb) | (v >> (64n - nb))) & MASK64;
+}
+
+function keccak256(bytes) {
+  const rate = 136;
+  const padLen = rate - (bytes.length % rate);
+  const padded = new Uint8Array(bytes.length + padLen);
+  padded.set(bytes);
+  padded[bytes.length] = 0x01;
+  padded[padded.length - 1] |= 0x80;
+
+  let st = Array.from({ length: 5 }, () => new Array(5).fill(0n));
+  for (let off = 0; off < padded.length; off += rate) {
+    for (let i = 0; i < rate / 8; i++) {
+      let lane = 0n;
+      for (let b = 0; b < 8; b++) lane |= BigInt(padded[off + i * 8 + b]) << BigInt(b * 8);
+      st[i % 5][Math.floor(i / 5)] ^= lane;
+    }
+    for (let r = 0; r < 24; r++) {
+      const c = new Array(5);
+      for (let x = 0; x < 5; x++) c[x] = st[x][0] ^ st[x][1] ^ st[x][2] ^ st[x][3] ^ st[x][4];
+      const d = new Array(5);
+      for (let x = 0; x < 5; x++) d[x] = c[(x + 4) % 5] ^ rol64(c[(x + 1) % 5], 1);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) st[x][y] ^= d[x];
+      const b = Array.from({ length: 5 }, () => new Array(5).fill(0n));
+      for (let x = 0; x < 5; x++) {
+        for (let y = 0; y < 5; y++) {
+          b[y][(2 * x + 3 * y) % 5] = rol64(st[x][y], KECCAK_RHO[x][y]);
+        }
+      }
+      for (let x = 0; x < 5; x++) {
+        for (let y = 0; y < 5; y++) {
+          st[x][y] = b[x][y] ^ (((~b[(x + 1) % 5][y]) & MASK64) & b[(x + 2) % 5][y]);
+        }
+      }
+      st[0][0] ^= KECCAK_RC[r];
+    }
+  }
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 4; i++) {
+    const lane = st[i % 5][Math.floor(i / 5)];
+    for (let b = 0; b < 8; b++) out[i * 8 + b] = Number((lane >> BigInt(b * 8)) & 0xffn);
+  }
+  return out;
+}
+
+const utf8 = (s) => new TextEncoder().encode(s);
+function toHex(u8) {
+  let s = "0x";
+  for (let i = 0; i < u8.length; i++) s += u8[i].toString(16).padStart(2, "0");
+  return s;
+}
+function fromHex(hex) {
+  const clean = hex.startsWith("0x") || hex.startsWith("0X") ? hex.slice(2) : hex;
+  if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(clean)) throw new Error("Invalid hex: " + hex);
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+function addrBytes(a) {
+  const b = fromHex(a.trim());
+  if (b.length !== 20) throw new Error("Address must be 20 bytes: " + a);
+  return b;
+}
+function concatBytes(...arrs) {
+  let len = 0;
+  for (const a of arrs) len += a.length;
+  const out = new Uint8Array(len);
+  let off = 0;
+  for (const a of arrs) { out.set(a, off); off += a.length; }
+  return out;
+}
+function u32be(n) {
+  const b = new Uint8Array(4);
+  const v = BigInt(n);
+  for (let i = 3; i >= 0; i--) b[3 - i] = Number((v >> BigInt(i * 8)) & 0xffn);
+  return b;
+}
+function u64be(n) {
+  const b = new Uint8Array(8);
+  const v = BigInt(n);
+  if (v < 0n || v >= (1n << 64n)) throw new Error("u64 out of range: " + v);
+  for (let i = 7; i >= 0; i--) b[7 - i] = Number((v >> BigInt(i * 8)) & 0xffn);
+  return b;
+}
+function i64be(n) {
+  let v = BigInt(n);
+  if (v < 0n) v = (1n << 64n) + v;
+  return u64be(v);
+}
+function i128be(n) {
+  let v = BigInt(n);
+  if (v < -(1n << 127n) || v >= (1n << 127n)) throw new Error("i128 out of range");
+  if (v < 0n) v = (1n << 128n) + v;
+  const b = new Uint8Array(16);
+  for (let i = 15; i >= 0; i--) b[15 - i] = Number((v >> BigInt(i * 8)) & 0xffn);
+  return b;
+}
+
+// Parse exact decimal string to scaled BigInt (Amount12 = scale 12) without float rounding
+function parseDecimalScaled(str, scale = 12) {
+  const t = String(str).trim();
+  if (!/^\d+(\.\d+)?$/.test(t)) throw new Error("Invalid positive decimal amount: " + str);
+  const [intPart, fracPart = ""] = t.split(".");
+  if (fracPart.length > scale) throw new Error(`Too many decimal places (max ${scale}): ${str}`);
+  const paddedFrac = fracPart.padEnd(scale, "0");
+  const val = BigInt(intPart + paddedFrac);
+  if (val <= 0n) throw new Error("Amount must be > 0");
+  return val;
+}
+
+// EIP-712 Statement[] commitment: keccak256(concat(keccak256(typeHash || keccak256(label) || keccak256(value))))
+const STATEMENT_TYPEHASH = keccak256(utf8("Statement(string label,string value)"));
+function statementsCommitment(statements) {
+  if (!statements || statements.length === 0) return keccak256(new Uint8Array(0));
+  const parts = statements.map((s) =>
+    keccak256(concatBytes(STATEMENT_TYPEHASH, keccak256(utf8(s.label)), keccak256(utf8(s.value))))
+  );
+  return keccak256(concatBytes(...parts));
+}
+
+// Self-check Keccak-256 on boot
+if (toHex(keccak256(utf8("atlas"))) !== TX_DOMAIN_SALT) {
+  throw new Error("FATAL: Keccak-256 self-check failed");
+}
+
+// --- Canonical ATLAS Wire Body & Typed Envelope Builders ---
+function encodeGaplessHeader(authority, signer, gaplessNonce, expiresAtSec) {
+  return concatBytes(
+    u32be(ATLAS_CHAIN_ID),
+    addrBytes(authority),
+    addrBytes(signer),
+    new Uint8Array([0x00]), // Nonce::Gapless tag
+    u64be(gaplessNonce),
+    u64be(expiresAtSec)
+  );
+}
+
+function encodeTypedEnvelope(txBody, domainChainId, sigHex) {
+  const sig = fromHex(sigHex);
+  if (sig.length !== 65) throw new Error("Expected 65-byte ECDSA signature, got " + sig.length);
+  const r = sig.slice(0, 32);
+  const s = sig.slice(32, 64);
+  let v = sig[64];
+  if (v >= 27) v -= 27;
+  if (v !== 0 && v !== 1) throw new Error("Invalid recovery id v=" + sig[64]);
+  const sBig = BigInt(toHex(s));
+  if (sBig === 0n || sBig > SECP256K1_HALF_N) throw new Error("High-s signature rejected by ATLAS");
+  const normSig = concatBytes(r, s, new Uint8Array([v]));
+  return toHex(concatBytes(
+    new Uint8Array([0x00, 0x11]), // txType=0, sigSuite=Typed(0x11)
+    txBody,
+    u64be(domainChainId),
+    new Uint8Array([0x41]),       // VLQ len 65
+    normSig
+  ));
+}
+
+function eip712Domain(domainChainId) {
+  return {
+    name: "atlas",
+    version: "1",
+    chainId: Number(domainChainId),
+    salt: TX_DOMAIN_SALT,
+  };
+}
+
+function buildSetInstructionKeyBind(p) {
+  const stHash = statementsCommitment(p.statements);
+  const body = concatBytes(
+    encodeGaplessHeader(p.authority, p.signer, p.nonce, p.expiresAt),
+    SELECTOR.SET_INSTRUCTION_KEY,
+    addrBytes(p.account),
+    addrBytes(p.instructionKey),
+    new Uint8Array([0x00]),       // KeyChange::Bind
+    new Uint8Array([p.scope]),    // 3 = Full
+    i64be(p.perpBps),
+    i64be(p.spotBps),
+    new Uint8Array([p.nonceMode]),// 0 = Gapless, 1 = Increasing
+    stHash
+  );
+  const typedData = {
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "salt", type: "bytes32" },
+      ],
+      AtlasTransaction: [
+        { name: "txType", type: "uint8" },
+        { name: "sigSuite", type: "bytes1" },
+        { name: "transaction", type: "Transaction_Gapless_Bind" },
+      ],
+      Transaction_Gapless_Bind: [
+        { name: "chainId", type: "uint32" },
+        { name: "authority", type: "address" },
+        { name: "signer", type: "address" },
+        { name: "nonce", type: "Nonce_Gapless" },
+        { name: "selector", type: "bytes2" },
+        { name: "command", type: "SetInstructionKey_Bind" },
+      ],
+      Nonce_Gapless: [
+        { name: "Gapless", type: "bool" },
+        { name: "gapless_nonce", type: "uint64" },
+        { name: "expires_at", type: "uint64" },
+      ],
+      SetInstructionKey_Bind: [
+        { name: "account", type: "address" },
+        { name: "instructionKey", type: "address" },
+        { name: "change", type: "KeyChange_Bind" },
+      ],
+      KeyChange_Bind: [
+        { name: "Bind", type: "bool" },
+        { name: "scope", type: "uint8" },
+        { name: "builderFeeCap", type: "BuilderFeeCap" },
+        { name: "nonceMode", type: "uint8" },
+        { name: "statements", type: "Statement[]" },
+      ],
+      BuilderFeeCap: [
+        { name: "perpBps", type: "int64" },
+        { name: "spotBps", type: "int64" },
+      ],
+      Statement: [
+        { name: "label", type: "string" },
+        { name: "value", type: "string" },
+      ],
+    },
+    primaryType: "AtlasTransaction",
+    domain: eip712Domain(p.domainChainId),
+    message: {
+      txType: 0,
+      sigSuite: "0x11",
+      transaction: {
+        chainId: ATLAS_CHAIN_ID,
+        authority: p.authority,
+        signer: p.signer,
+        nonce: {
+          Gapless: true,
+          gapless_nonce: String(p.nonce),
+          expires_at: String(p.expiresAt),
+        },
+        selector: toHex(SELECTOR.SET_INSTRUCTION_KEY),
+        command: {
+          account: p.account,
+          instructionKey: p.instructionKey,
+          change: {
+            Bind: true,
+            scope: p.scope,
+            builderFeeCap: { perpBps: String(p.perpBps), spotBps: String(p.spotBps) },
+            nonceMode: p.nonceMode,
+            statements: p.statements,
+          },
+        },
+      },
+    },
+  };
+  return { body, typedData };
+}
+
+function buildCreateSubAccount(p) {
+  const body = concatBytes(
+    encodeGaplessHeader(p.authority, p.signer, p.nonce, p.expiresAt),
+    SELECTOR.CREATE_SUB_ACCOUNT,
+    addrBytes(p.account),
+    new Uint8Array([0x01]),       // Some(binding)
+    addrBytes(p.instructionKey),
+    new Uint8Array([p.scope]),    // 3 = Full
+    i64be(p.perpBps),
+    i64be(p.spotBps),
+    new Uint8Array([p.nonceMode]) // 1 = Increasing
+  );
+  const typedData = {
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "salt", type: "bytes32" },
+      ],
+      AtlasTransaction: [
+        { name: "txType", type: "uint8" },
+        { name: "sigSuite", type: "bytes1" },
+        { name: "transaction", type: "Transaction_Gapless" },
+      ],
+      Transaction_Gapless: [
+        { name: "chainId", type: "uint32" },
+        { name: "authority", type: "address" },
+        { name: "signer", type: "address" },
+        { name: "nonce", type: "Nonce_Gapless" },
+        { name: "selector", type: "bytes2" },
+        { name: "command", type: "CreateSubAccount" },
+      ],
+      Nonce_Gapless: [
+        { name: "Gapless", type: "bool" },
+        { name: "gapless_nonce", type: "uint64" },
+        { name: "expires_at", type: "uint64" },
+      ],
+      CreateSubAccount: [
+        { name: "account", type: "address" },
+        { name: "hasBinding", type: "bool" },
+        { name: "binding", type: "Binding" },
+      ],
+      Binding: [
+        { name: "instructionKey", type: "address" },
+        { name: "scope", type: "uint8" },
+        { name: "builderFeeCap", type: "BuilderFeeCap" },
+        { name: "nonceMode", type: "uint8" },
+      ],
+      BuilderFeeCap: [
+        { name: "perpBps", type: "int64" },
+        { name: "spotBps", type: "int64" },
+      ],
+    },
+    primaryType: "AtlasTransaction",
+    domain: eip712Domain(p.domainChainId),
+    message: {
+      txType: 0,
+      sigSuite: "0x11",
+      transaction: {
+        chainId: ATLAS_CHAIN_ID,
+        authority: p.authority,
+        signer: p.signer,
+        nonce: {
+          Gapless: true,
+          gapless_nonce: String(p.nonce),
+          expires_at: String(p.expiresAt),
+        },
+        selector: toHex(SELECTOR.CREATE_SUB_ACCOUNT),
+        command: {
+          account: p.account,
+          hasBinding: true,
+          binding: {
+            instructionKey: p.instructionKey,
+            scope: p.scope,
+            builderFeeCap: { perpBps: String(p.perpBps), spotBps: String(p.spotBps) },
+            nonceMode: p.nonceMode,
+          },
+        },
+      },
+    },
+  };
+  return { body, typedData };
+}
+
+function buildStake(p) {
+  const body = concatBytes(
+    encodeGaplessHeader(p.authority, p.signer, p.nonce, p.expiresAt),
+    SELECTOR.STAKE,
+    addrBytes(p.account),
+    u32be(p.asset),
+    i128be(p.amountRaw)
+  );
+  const typedData = {
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "salt", type: "bytes32" },
+      ],
+      AtlasTransaction: [
+        { name: "txType", type: "uint8" },
+        { name: "sigSuite", type: "bytes1" },
+        { name: "transaction", type: "Transaction_Gapless" },
+      ],
+      Transaction_Gapless: [
+        { name: "chainId", type: "uint32" },
+        { name: "authority", type: "address" },
+        { name: "signer", type: "address" },
+        { name: "nonce", type: "Nonce_Gapless" },
+        { name: "selector", type: "bytes2" },
+        { name: "command", type: "Stake" },
+      ],
+      Nonce_Gapless: [
+        { name: "Gapless", type: "bool" },
+        { name: "gapless_nonce", type: "uint64" },
+        { name: "expires_at", type: "uint64" },
+      ],
+      Stake: [
+        { name: "account", type: "address" },
+        { name: "asset", type: "uint32" },
+        { name: "amount", type: "int128" },
+      ],
+    },
+    primaryType: "AtlasTransaction",
+    domain: eip712Domain(p.domainChainId),
+    message: {
+      txType: 0,
+      sigSuite: "0x11",
+      transaction: {
+        chainId: ATLAS_CHAIN_ID,
+        authority: p.authority,
+        signer: p.signer,
+        nonce: {
+          Gapless: true,
+          gapless_nonce: String(p.nonce),
+          expires_at: String(p.expiresAt),
+        },
+        selector: toHex(SELECTOR.STAKE),
+        command: {
+          account: p.account,
+          asset: p.asset,
+          amount: String(p.amountRaw),
+        },
+      },
+    },
+  };
+  return { body, typedData };
+}
+
+function buildInternalTransfer(p) {
+  const memo64 = new Uint8Array(64); // ATLAS Transfer/InternalTransfer fixed 64-byte zero memo
+  const body = concatBytes(
+    encodeGaplessHeader(p.authority, p.signer, p.nonce, p.expiresAt),
+    SELECTOR.INTERNAL_TRANSFER,
+    addrBytes(p.account),
+    addrBytes(p.toAccount),
+    u32be(p.asset),
+    i128be(p.amountRaw),
+    memo64
+  );
+  const typedData = {
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "salt", type: "bytes32" },
+      ],
+      AtlasTransaction: [
+        { name: "txType", type: "uint8" },
+        { name: "sigSuite", type: "bytes1" },
+        { name: "transaction", type: "Transaction_Gapless" },
+      ],
+      Transaction_Gapless: [
+        { name: "chainId", type: "uint32" },
+        { name: "authority", type: "address" },
+        { name: "signer", type: "address" },
+        { name: "nonce", type: "Nonce_Gapless" },
+        { name: "selector", type: "bytes2" },
+        { name: "command", type: "InternalTransfer" },
+      ],
+      Nonce_Gapless: [
+        { name: "Gapless", type: "bool" },
+        { name: "gapless_nonce", type: "uint64" },
+        { name: "expires_at", type: "uint64" },
+      ],
+      InternalTransfer: [
+        { name: "account", type: "address" },
+        { name: "toAccount", type: "address" },
+        { name: "asset", type: "uint32" },
+        { name: "amount", type: "int128" },
+        { name: "memo", type: "bytes" },
+      ],
+    },
+    primaryType: "AtlasTransaction",
+    domain: eip712Domain(p.domainChainId),
+    message: {
+      txType: 0,
+      sigSuite: "0x11",
+      transaction: {
+        chainId: ATLAS_CHAIN_ID,
+        authority: p.authority,
+        signer: p.signer,
+        nonce: {
+          Gapless: true,
+          gapless_nonce: String(p.nonce),
+          expires_at: String(p.expiresAt),
+        },
+        selector: toHex(SELECTOR.INTERNAL_TRANSFER),
+        command: {
+          account: p.account,
+          toAccount: p.toAccount,
+          asset: p.asset,
+          amount: String(p.amountRaw),
+          memo: toHex(memo64),
+        },
+      },
+    },
+  };
+  return { body, typedData };
+}
+
+function buildSetStpLevel(p) {
+  const body = concatBytes(
+    encodeGaplessHeader(p.authority, p.signer, p.nonce, p.expiresAt),
+    SELECTOR.SET_STP_LEVEL,
+    addrBytes(p.account),
+    new Uint8Array([p.level]) // 1 = Wallet
+  );
+  const typedData = {
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "salt", type: "bytes32" },
+      ],
+      AtlasTransaction: [
+        { name: "txType", type: "uint8" },
+        { name: "sigSuite", type: "bytes1" },
+        { name: "transaction", type: "Transaction_Gapless" },
+      ],
+      Transaction_Gapless: [
+        { name: "chainId", type: "uint32" },
+        { name: "authority", type: "address" },
+        { name: "signer", type: "address" },
+        { name: "nonce", type: "Nonce_Gapless" },
+        { name: "selector", type: "bytes2" },
+        { name: "command", type: "SetStpLevel" },
+      ],
+      Nonce_Gapless: [
+        { name: "Gapless", type: "bool" },
+        { name: "gapless_nonce", type: "uint64" },
+        { name: "expires_at", type: "uint64" },
+      ],
+      SetStpLevel: [
+        { name: "account", type: "address" },
+        { name: "level", type: "uint8" },
+      ],
+    },
+    primaryType: "AtlasTransaction",
+    domain: eip712Domain(p.domainChainId),
+    message: {
+      txType: 0,
+      sigSuite: "0x11",
+      transaction: {
+        chainId: ATLAS_CHAIN_ID,
+        authority: p.authority,
+        signer: p.signer,
+        nonce: {
+          Gapless: true,
+          gapless_nonce: String(p.nonce),
+          expires_at: String(p.expiresAt),
+        },
+        selector: toHex(SELECTOR.SET_STP_LEVEL),
+        command: {
+          account: p.account,
+          level: p.level,
+        },
+      },
+    },
+  };
+  return { body, typedData };
+}
+
+// =============================================================================
+// Focused USDT Internal Transfer Console
+// =============================================================================
+const TAKER_SUBACCOUNT = "0x2a56a8bc5c6bb04fcdf70dc6dbaa4eca4f68469e";
+
+const state = {
+  provider: null,
+  providerName: null,
+  connectedAddr: null,
+  domainChainId: null,
+  discoveredProviders: [],
+  mainUsdtAvailableStr: null,
+  subAccountVerified: false,
+  busy: false,
+  rpcId: 1,
+};
+
+function log(msg, cls = "") {
+  const box = document.getElementById("logBox");
+  const ts = new Date().toISOString().slice(11, 23);
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = `[${ts}] ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setBadge(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = "badge" + (cls ? " " + cls : "");
+}
+
+function showBanner(text, cls) {
+  const el = document.getElementById("resultBanner");
+  el.textContent = text;
+  el.className = "note" + (cls ? " " + cls : "");
+  el.style.display = "block";
+}
+
+function fmtUsd(val) {
+  if (val === null || val === undefined || val === "") return "—";
+  const n = Number(val);
+  if (!Number.isFinite(n)) return String(val);
+  return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function atlasRpc(path, method, params) {
+  const id = state.rpcId++;
+  const res = await fetch(ATLAS_API + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} on ${path} ${method}`);
+  return await res.json();
+}
+
+async function atlasRpcOk(path, method, params) {
+  const j = await atlasRpc(path, method, params);
+  if (j.error) throw new Error(`${method} error ${j.error.code}: ${j.error.message}${j.error.data ? " " + JSON.stringify(j.error.data) : ""}`);
+  return j.result;
+}
+
+// EIP-6963 Discovery (prefer Rabby in Brave)
+window.addEventListener("eip6963:announceProvider", (ev) => {
+  const d = ev.detail;
+  if (!d || !d.provider) return;
+  if (!state.discoveredProviders.some((p) => p.info.uuid === d.info.uuid)) {
+    state.discoveredProviders.push(d);
+    log(`Discovered wallet via EIP-6963: ${d.info.name} (${d.info.rdns})`);
+  }
+});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+function pickWalletProvider() {
+  const rabby = state.discoveredProviders.find(
+    (p) => (p.info.rdns || "").toLowerCase().includes("rabby") || (p.info.name || "").toLowerCase().includes("rabby")
+  );
+  if (rabby) return { provider: rabby.provider, name: `${rabby.info.name} (EIP-6963)` };
+  if (window.ethereum) {
+    if (Array.isArray(window.ethereum.providers)) {
+      const r = window.ethereum.providers.find((x) => x.isRabby);
+      if (r) return { provider: r, name: "Rabby (window.ethereum.providers)" };
+    }
+    if (window.ethereum.isRabby) return { provider: window.ethereum, name: "Rabby (window.ethereum)" };
+  }
+  if (state.discoveredProviders.length > 0) {
+    const p = state.discoveredProviders[0];
+    return { provider: p.provider, name: `${p.info.name} (EIP-6963)` };
+  }
+  if (window.ethereum) return { provider: window.ethereum, name: "Injected EVM Wallet" };
+  return null;
+}
+
+function updateWalletUi() {
+  document.getElementById("connAddr").textContent = state.connectedAddr || "—";
+  document.getElementById("connMeta").textContent = state.providerName
+    ? `${state.providerName} · chainId ${state.domainChainId ?? "?"}`
+    : "—";
+  if (!state.connectedAddr) {
+    setBadge("walletBadge", "Disconnected", "warn");
+  } else if (state.connectedAddr.toLowerCase() === EXPECTED_OWNER.toLowerCase()) {
+    setBadge("walletBadge", "Connected (Owner Verified)", "ok");
+  } else {
+    setBadge("walletBadge", "Wrong Wallet!", "err");
+  }
+}
+
+let listenersAttached = false;
+async function connectWallet() {
+  const picked = pickWalletProvider();
+  if (!picked) {
+    const msg = "No EVM wallet found. Open this HTTPS link in Brave with Rabby unlocked.";
+    log(msg, "err-txt");
+    showBanner(msg, "err");
+    throw new Error(msg);
+  }
+  state.provider = picked.provider;
+  state.providerName = picked.name;
+  const accounts = await state.provider.request({ method: "eth_requestAccounts" });
+  const chainHex = await state.provider.request({ method: "eth_chainId" });
+  state.connectedAddr = accounts[0] || null;
+  state.domainChainId = Number(BigInt(chainHex));
+  updateWalletUi();
+
+  if (state.connectedAddr && state.connectedAddr.toLowerCase() === EXPECTED_OWNER.toLowerCase()) {
+    log(`Connected ${state.providerName}: ${state.connectedAddr} (chainId=${state.domainChainId})`, "ok-txt");
+  } else {
+    log(`WARNING: Connected ${state.connectedAddr}, expected ${EXPECTED_OWNER}. Switch account in Rabby before signing.`, "err-txt");
+  }
+
+  if (state.provider.on && !listenersAttached) {
+    listenersAttached = true;
+    state.provider.on("accountsChanged", (accs) => {
+      state.connectedAddr = accs[0] || null;
+      updateWalletUi();
+    });
+    state.provider.on("chainChanged", (hex) => {
+      state.domainChainId = Number(BigInt(hex));
+      updateWalletUi();
+    });
+  }
+}
+
+function requireOwnerWallet() {
+  if (!state.provider || !state.connectedAddr) throw new Error("Connect Rabby wallet first.");
+  if (state.connectedAddr.toLowerCase() !== EXPECTED_OWNER.toLowerCase()) {
+    throw new Error(`Connected wallet ${state.connectedAddr} does not match expected owner ${EXPECTED_OWNER}`);
+  }
+}
+
+async function verifyAtlasVersionAndServerTime() {
+  const ver = await atlasRpcOk("/market/rpc", "atlas.getVersion", {});
+  const cid = ver?.signing?.chainId;
+  const salt = ver?.signing?.transactionDomain?.salt;
+  if (cid !== ATLAS_CHAIN_ID) throw new Error(`Unexpected ATLAS chainId ${cid} (expected ${ATLAS_CHAIN_ID})`);
+  if ((salt || "").toLowerCase() !== TX_DOMAIN_SALT) throw new Error(`Unexpected txDomainSalt ${salt}`);
+  const serverMs = await atlasRpcOk("/seq/rpc", "atlas.getTime", {});
+  if (typeof serverMs !== "number" || serverMs <= 0) throw new Error("Bad atlas.getTime response");
+  return Math.floor(serverMs / 1000);
+}
+
+async function getNextMainBoundKeyNonce() {
+  const r = await atlasRpcOk("/account/rpc", "atlas.getKeys", { accountAddress: EXPECTED_OWNER.toLowerCase() });
+  const k = (r.keys || []).find((x) => x.instructionKey.toLowerCase() === EXPECTED_OWNER.toLowerCase());
+  if (!k) throw new Error("Owner key is not bound to Main as a Full instruction key.");
+  const b = (k.bindings || []).find((x) => x.accountAddress.toLowerCase() === EXPECTED_OWNER.toLowerCase());
+  if (!b) throw new Error("Owner key has no binding on Main.");
+  if (b.nonceMode !== "GAPLESS") throw new Error(`Expected GAPLESS binding for owner key on Main (got ${b.nonceMode}).`);
+  return BigInt(b.lastGaplessNonce || "0") + 1n;
+}
+
+async function signTypedData(typedData) {
+  requireOwnerWallet();
+  const chainHex = await state.provider.request({ method: "eth_chainId" });
+  const cid = Number(BigInt(chainHex));
+  state.domainChainId = cid;
+  typedData.domain.chainId = cid;
+  updateWalletUi();
+  log(`Requesting Rabby EIP-712 signature (domain chainId=${cid}, primary=${typedData.primaryType})…`);
+  const sig = await state.provider.request({
+    method: "eth_signTypedData_v4",
+    params: [state.connectedAddr, JSON.stringify(typedData)],
+  });
+  return { sig, domainChainId: cid };
+}
+
+function findCrossUsdt(balancesArr) {
+  if (!Array.isArray(balancesArr)) return null;
+  return balancesArr.find((b) => (b.asset === "USDT" || b.assetId === 1) && (!b.place || b.place === "cross")) || null;
+}
+
+async function refreshAtlasState() {
+  const mainLower = EXPECTED_OWNER.toLowerCase();
+  const subLower = TAKER_SUBACCOUNT.toLowerCase();
+  try {
+    const [mainSt, subSt, keysRes, accsRes] = await Promise.all([
+      atlasRpcOk("/account/rpc", "atlas.getAccountState", { accountAddress: mainLower }),
+      atlasRpcOk("/account/rpc", "atlas.getAccountState", { accountAddress: subLower }),
+      atlasRpcOk("/account/rpc", "atlas.getKeys", { accountAddress: mainLower }),
+      atlasRpcOk("/account/rpc", "atlas.getAccounts", { walletAddress: mainLower }),
+    ]);
+
+    const mainUsdt = findCrossUsdt(mainSt?.cross?.balances);
+    state.mainUsdtAvailableStr = mainUsdt?.available ?? "0";
+    document.getElementById("mainUsdtBig").textContent = fmtUsd(state.mainUsdtAvailableStr) + " USDT";
+    document.getElementById("mainEquity").textContent = fmtUsd(mainSt?.health?.equity);
+    setBadge("mainBadge", mainSt?.walletState === "active" ? "Active" : (mainSt?.walletState || "OK"), mainSt?.walletState === "active" ? "ok" : "warn");
+
+    const ownerKey = (keysRes?.keys || []).find((k) => k.instructionKey.toLowerCase() === mainLower);
+    const ownerBind = (ownerKey?.bindings || []).find((b) => b.accountAddress.toLowerCase() === mainLower);
+    if (ownerBind && ownerBind.nonceMode === "GAPLESS") {
+      const nextNonce = BigInt(ownerBind.lastGaplessNonce || "0") + 1n;
+      document.getElementById("mainNonce").textContent = `${nextNonce} (GAPLESS)`;
+    } else {
+      document.getElementById("mainNonce").textContent = "Not bound";
+    }
+
+    const subUsdt = findCrossUsdt(subSt?.cross?.balances);
+    const subPos = Array.isArray(subSt?.cross?.positions) ? subSt.cross.positions : [];
+    document.getElementById("subEquityBig").textContent = fmtUsd(subSt?.health?.equity);
+    document.getElementById("subUsdt").textContent = fmtUsd(subUsdt?.available) + " USDT";
+    document.getElementById("subFreeMargin").textContent = fmtUsd(subSt?.health?.availableToTrade);
+    document.getElementById("subPosCount").textContent = `${subPos.length} open`;
+
+    const ownedSubs = (accsRes?.accounts || []).map((a) => (a.accountAddress || a.address || "").toLowerCase());
+    state.subAccountVerified = ownedSubs.includes(subLower);
+    setBadge("subBadge", state.subAccountVerified ? "Verified Sub-Account" : "Unverified!", state.subAccountVerified ? "ok" : "err");
+
+    log(`Live balances: Main USDT=${state.mainUsdtAvailableStr} | Sub-Account Equity=${subSt?.health?.equity} | FreeMargin=${subSt?.health?.availableToTrade}`);
+  } catch (e) {
+    setBadge("mainBadge", "RPC Error", "err");
+    setBadge("subBadge", "RPC Error", "err");
+    log("Refresh error: " + e.message, "err-txt");
+  }
+}
+
+document.getElementById("btnConnect").addEventListener("click", async () => {
+  try {
+    await connectWallet();
+  } catch (e) {
+    log("Wallet connect failed: " + e.message, "err-txt");
+  }
+});
+
+document.getElementById("btnRefresh").addEventListener("click", refreshAtlasState);
+document.getElementById("btnClearLog").addEventListener("click", () => {
+  document.getElementById("logBox").innerHTML = "";
+});
+
+document.getElementById("btnFill40k").addEventListener("click", () => {
+  document.getElementById("xferAmount").value = "40000";
+});
+
+document.getElementById("btnFillMax").addEventListener("click", () => {
+  if (state.mainUsdtAvailableStr && Number(state.mainUsdtAvailableStr) > 0) {
+    document.getElementById("xferAmount").value = state.mainUsdtAvailableStr;
+  } else {
+    log("Main available USDT not loaded yet or zero.", "warn-txt");
+  }
+});
+
+document.getElementById("btnTransfer").addEventListener("click", async () => {
+  if (state.busy) return;
+  const btn = document.getElementById("btnTransfer");
+  state.busy = true;
+  btn.disabled = true;
+  try {
+    if (!state.provider || !state.connectedAddr) {
+      await connectWallet();
+    }
+    requireOwnerWallet();
+
+    if (!state.subAccountVerified) {
+      await refreshAtlasState();
+      if (!state.subAccountVerified) {
+        throw new Error(`Destination ${TAKER_SUBACCOUNT} was not returned by atlas.getAccounts for ${EXPECTED_OWNER}.`);
+      }
+    }
+
+    const amountStr = document.getElementById("xferAmount").value.trim().replace(/,/g, "");
+    const amountRaw = parseDecimalScaled(amountStr, 12);
+    if (state.mainUsdtAvailableStr !== null) {
+      const availRaw = state.mainUsdtAvailableStr === "0" ? 0n : parseDecimalScaled(state.mainUsdtAvailableStr, 12);
+      if (amountRaw > availRaw) {
+        throw new Error(`Requested ${amountStr} USDT exceeds Main available balance (${state.mainUsdtAvailableStr} USDT).`);
+      }
+    }
+
+    setBadge("xferBadge", "Preparing…", "warn");
+    const nowSec = await verifyAtlasVersionAndServerTime();
+    const nonce = await getNextMainBoundKeyNonce();
+
+    const { body, typedData } = buildInternalTransfer({
+      authority: EXPECTED_OWNER,
+      signer: EXPECTED_OWNER,
+      account: EXPECTED_OWNER,
+      toAccount: TAKER_SUBACCOUNT,
+      asset: 1, // USDT
+      amountRaw,
+      nonce,
+      expiresAt: nowSec + 600,
+      domainChainId: state.domainChainId || 1,
+    });
+
+    setBadge("xferBadge", "Sign in Rabby…", "warn");
+    const { sig, domainChainId } = await signTypedData(typedData);
+    const rawTx = encodeTypedEnvelope(body, domainChainId, sig);
+
+    setBadge("xferBadge", "Submitting…", "warn");
+    log(`Submitting InternalTransfer(${amountStr} USDT -> ${TAKER_SUBACCOUNT}, raw=${amountRaw}, nonce=${nonce})…`);
+    const res = await atlasRpcOk("/seq/tx", "atlas.sendRawTransaction", [rawTx]);
+
+    log("TRANSFER SUBMITTED: " + JSON.stringify(res), "ok-txt");
+    setBadge("xferBadge", "Transferred", "ok");
+    showBanner(`Success: sent ${amountStr} USDT to ${TAKER_SUBACCOUNT}. Sequencer response: ${JSON.stringify(res)}`, "ok");
+
+    setTimeout(refreshAtlasState, 1500);
+    setTimeout(refreshAtlasState, 4000);
+  } catch (e) {
+    setBadge("xferBadge", "Failed", "err");
+    log("TRANSFER FAILED: " + e.message, "err-txt");
+    showBanner("Transfer failed: " + e.message, "err");
+  } finally {
+    state.busy = false;
+    btn.disabled = false;
+  }
+});
+
+refreshAtlasState();
+</script>
+</body>
+</html>
