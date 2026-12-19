@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.atlas.layerzero.network https://ethereum-rpc.publicnode.com https://cloudflare-eth.com https://public.evm.zero.layerzero.network https://scan.layerzero-api.com;" />
+<title>ATLAS ZRO Bridge &amp; Stake Console — 0xf64C…E895 (1,000,000 ZRO → 40% Fee Discount)</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel2: #181f2e;
+    --border: #263147;
+    --text: #e6ecf5;
+    --muted: #8b9bb4;
+    --accent: #4ea1ff;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 10px 0; font-size: 15px; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px;
+  }
+  .step-tag {
+    display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px;
+    border-radius: 4px; background: #1a2a47; color: #93c5fd; margin-right: 6px;
+    font-family: var(--mono);
+  }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel2); color: var(--muted);
+  }
+  .badge.ok { color: #86efac; border-color: #166534; background: #052e16; }
+  .badge.warn { color: #fde68a; border-color: #92400e; background: #451a03; }
+  .badge.err { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+  .mono { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+  .big-num { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  input {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 14px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  input[readonly] { color: #b7c6de; background: #0d121c; }
+  button {
+    background: var(--accent); color: #06101f; border: none; border-radius: 6px;
+    padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.secondary {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border); font-weight: 600;
+  }
+  button.chip {
+    background: var(--panel2); color: var(--accent); border: 1px solid #2e456d;
+    padding: 5px 10px; font-size: 12px; font-weight: 600;
+  }
+  .kv { display: grid; grid-template-columns: 155px 1fr; gap: 6px 10px; font-size: 13px; margin-top: 8px; }
+  .kv .k { color: var(--muted); }
+  .note {
+    background: #101929; border-left: 3px solid var(--accent); padding: 10px 12px;
+    border-radius: 4px; font-size: 12.5px; color: #c7d6ec; margin: 10px 0 0;
+  }
+  .note.ok { border-left-color: var(--ok); background: #071e12; color: #bbf7d0; }
+  .note.warn { border-left-color: var(--warn); background: #261805; color: #fde68a; }
+  .note.err { border-left-color: var(--err); background: #260a0a; color: #fecaca; }
+  .log {
+    background: #070a0f; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: var(--mono); font-size: 12px; max-height: 280px;
+    overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .ok-txt { color: #86efac; }
+  .warn-txt { color: #fde68a; }
+  .err-txt { color: #fca5a5; }
+  a { color: #7dd3fc; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ATLAS ZRO Bridge &amp; Fee-Discount Stake</h1>
+      <div class="sub">
+        Owner <span class="mono">0xf64C86a778B4A398a0e08565e2A77C91c88cE895</span> · Ethereum ZRO OFT → ATLAS Zone <span class="mono">33003</span> → ATLAS Stake
+      </div>
+    </div>
+    <div class="row">
+      <button id="btnConnect">Connect Rabby</button>
+      <button id="btnRefresh" class="secondary">Refresh Live State</button>
+    </div>
+  </header>
+
+  <div class="note warn" style="margin:0 0 16px 0">
+    <strong>ATLAS Zone 33003 only (NOT Zero Genesis Staking 33001):</strong>
+    This page routes ZRO to <strong>ATLAS Main (Zone 33003)</strong> for the <strong>40% trading fee discount</strong>
+    (3-day unstaking, applies to Main + Taker Sub-Account at the next hourly tier update).
+    It never sends to Zone 33001 (Genesis validator staking locked until March 31, 2027).
+  </div>
+
+  <!-- Live Balances Grid -->
+  <div class="grid">
+    <div class="card" style="margin-bottom:0">
+      <h2><span>Ethereum Mainnet Wallet</span> <span id="ethBadge" class="badge">Loading…</span></h2>
+      <div class="big-num" id="ethZroBig">—</div>
+      <div class="kv">
+        <div class="k">Wallet</div><div class="mono">0xf64C86a778B4A398a0e08565e2A77C91c88cE895</div>
+        <div class="k">ETH Gas Balance</div><div class="mono" id="ethGas">—</div>
+        <div class="k">Est. LZ Bridge Fee</div><div class="mono" id="lzFeeEst">—</div>
+        <div class="k">Zero Route Checks</div><div class="mono" id="zeroChecks">Checking…</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <h2><span>ATLAS Main Account</span> <span id="atlasBadge" class="badge">Loading…</span></h2>
+      <div class="big-num" id="atlasStakedBig">—</div>
+      <div class="kv">
+        <div class="k">Cross ZRO (Unstaked)</div><div class="mono" id="atlasCrossZro">—</div>
+        <div class="k">Staking Discount</div><div class="mono" id="atlasDiscount">—</div>
+        <div class="k">Needed for 1,000,000</div><div class="mono" id="atlasNeeded">—</div>
+        <div class="k">Main Bound Nonce</div><div class="mono" id="mainNonce">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connected Wallet Strip -->
+  <div class="card">
+    <h2><span>Rabby Wallet Connection</span> <span id="walletBadge" class="badge warn">Disconnected</span></h2>
+    <div class="kv" style="margin-top:0">
+      <div class="k">Connected Address</div><div class="mono" id="connAddr">—</div>
+      <div class="k">Provider / Network</div><div class="mono" id="connMeta">—</div>
+    </div>
+  </div>
+
+  <!-- STEP 1: Bridge ZRO Ethereum -> ATLAS Zone 33003 -->
+  <div class="card">
+    <h2>
+      <span><span class="step-tag">STEP 1</span>Bridge ZRO: Ethereum Mainnet → ATLAS Main (Zone 33003)</span>
+      <span id="bridgeBadge" class="badge">Ready</span>
+    </h2>
+    <div class="sub">
+      Calls <code>ZRO_OFT.send()</code> directly on Ethereum (<code>0x6985884C…71cd</code>, no ERC-20 approval required, 0 bps OFT fee)
+      via <code>ZoneComposerNative</code> with <code>dstZone = 33003</code> (ATLAS) and 20-byte recipient <code>0xf64C…E895</code>.
+      Delivery takes ~4 minutes.
+    </div>
+
+    <label for="bridgeDest">ATLAS Recipient (locked to your Main account, 20 bytes)</label>
+    <input id="bridgeDest" value="0xf64C86a778B4A398a0e08565e2A77C91c88cE895" readonly />
+
+    <label for="bridgeAmount">ZRO Amount to Bridge from Ethereum (max 6 decimals)</label>
+    <input id="bridgeAmount" value="" placeholder="Loading Ethereum ZRO balance…" inputmode="decimal" />
+
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="chip" id="btnBridgeTest10">Test 10 ZRO</button>
+      <button type="button" class="chip" id="btnBridgeNeed1M">Exact Needed for 1M</button>
+      <button type="button" class="chip" id="btnBridgeMax">All Eth ZRO (Max)</button>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button id="btnBridge">1. Preflight &amp; Bridge ZRO to ATLAS</button>
+      <button id="btnCheckBridge" class="secondary" style="display:none">Re-check Delivery</button>
+    </div>
+
+    <div id="bridgeBanner" class="note" style="display:none"></div>
+  </div>
+
+  <!-- STEP 2: Stake ZRO inside ATLAS Main -->
+  <div class="card">
+    <h2>
+      <span><span class="step-tag">STEP 2</span>Stake ZRO Inside ATLAS Main (Gas-Free EIP-712)</span>
+      <span id="stakeBadge" class="badge">Waiting for Cross ZRO</span>
+    </h2>
+    <div class="sub">
+      Once bridged ZRO appears in <strong>Cross ZRO (Unstaked)</strong> above, sign one gas-free EIP-712 <code>Stake</code>
+      (<code>assetId: 0</code>, selector <code>0x4472</code>) on Main. Reaching <strong>≥ 1,000,000 ZRO</strong> staked unlocks the
+      <strong>40% fee discount</strong> (Crypto Tier 0: <code>3.60 → 2.70 bp</code>; Tier 1: <code>2.16 bp</code>; RWAs: <code>0.72 → 0.54 bp</code> / <code>0.432 bp</code>)
+      at the next hourly tier snapshot.
+    </div>
+
+    <label for="stakeAmount">ZRO Amount to Stake on ATLAS Main (max 8 decimals)</label>
+    <input id="stakeAmount" value="980000" inputmode="decimal" />
+
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="chip" id="btnStakeExact1M">Exact to 1,000,000 Staked</button>
+      <button type="button" class="chip" id="btnStakeMaxCross">Max Cross ZRO</button>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button id="btnStake">2. Sign &amp; Stake ZRO on ATLAS</button>
+    </div>
+
+    <div id="stakeBanner" class="note" style="display:none"></div>
+  </div>
+
+  <!-- Activity Log -->
+  <div class="card">
+    <h2><span>Activity Log</span> <button id="btnClearLog" class="secondary" style="padding:4px 10px;font-size:12px">Clear</button></h2>
+    <div class="log" id="logBox"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// =============================================================================
+// Verified Mainnet Constants (Ethereum Mainnet + Zero EVM Zone 33002 + ATLAS 33003)
+// =============================================================================
+const ATLAS_API = "https://api.atlas.layerzero.network";
+const ETH_RPCS = [
+  "https://ethereum-rpc.publicnode.com",
+  "https://cloudflare-eth.com",
+];
+const ZERO_EVM_RPC = "https://public.evm.zero.layerzero.network";
+const LZ_SCAN_API = "https://scan.layerzero-api.com";
+
+const ETH_CHAIN_ID = 1;
+const ZERO_EVM_EID = 33002;
+const ATLAS_CHAIN_ID = 33003; // ATLAS Zone (NEVER 33001!)
+const ETH_LZ_EID = 30101;
+const TX_DOMAIN_SALT = "0xb7d6c242d4540c764ba9e759f9bb318a9ca9c855fed6042f495d287cb9cd8d7b";
+
+const EXPECTED_OWNER = "0xf64C86a778B4A398a0e08565e2A77C91c88cE895";
+const ZRO_OFT_ETH = "0x6985884C4392D348587B19cb9eAAf157F13271cd";
+const OFT_NATIVE_ZERO = "0x1ced7D571059A30Db0FC9aDC40346D2a1CE55B31";
+const ZONE_COMPOSER_NATIVE = "0xD72dE63F9dA5C13dD771038a62952a42E626E064";
+const AIRLOCK_ZERO = "0x0000000000000000000000000000000000000a1A";
+const LZ_ENDPOINT_ZERO = "0xC8CB2Dfb4E970e66cC1566703CdcD25A3E7cB9C0";
+
+// Exact mainnet-proven LayerZero V2 executor options from 2026-12-14 deposit tx 0xbeeb3242...:
+//   0x0003 (Type 3)
+//   01 0011 01 00000000000000000000000000030d40 (lzReceive: 200,000 gas, 0 value)
+//   01 0013 03 0000 00000000000000000000000002faf080 (lzCompose[0]: 50,000,000 gas, 0 value)
+const LZ_EXTRA_OPTIONS_HEX =
+  "00030100110100000000000000000000000000030d4001001303000000000000000000000000000002faf080";
+
+const SELECTOR_ATLAS = {
+  STAKE: new Uint8Array([0x44, 0x72]),
+};
+
+const SECP256K1_HALF_N = BigInt("0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0");
+
+// =============================================================================
+// Pure BigInt Keccak-256 & Byte Encoders (zero external dependencies)
+// =============================================================================
+const KECCAK_RC = (() => {
+  let r = 1;
+  const out = [];
+  for (let i = 0; i < 24; i++) {
+    let rc = 0n;
+    for (let j = 0; j < 7; j++) {
+      r = ((r << 1) ^ ((r >> 7) * 0x71)) & 0xff;
+      if (r & 2) rc ^= 1n << BigInt((1 << j) - 1);
+    }
+    out.push(rc);
+  }
+  return out;
+})();
+
+const KECCAK_RHO = (() => {
+  const m = Array.from({ length: 5 }, () => new Array(5).fill(0));
+  let x = 1, y = 0;
+  for (let t = 0; t < 24; t++) {
+    m[x][y] = (((t + 1) * (t + 2)) / 2) % 64;
+    const nx = y, ny = (2 * x + 3 * y) % 5;
+    x = nx; y = ny;
+  }
+  return m;
+})();
+
+const MASK64 = (1n << 64n) - 1n;
+function rol64(v, n) {
+  const nb = BigInt(n);
+  if (nb === 0n) return v;
+  return ((v << nb) | (v >> (64n - nb))) & MASK64;
+}
+
+function keccak256(bytes) {
+  const rate = 136;
+  const padLen = rate - (bytes.length % rate);
+  const padded = new Uint8Array(bytes.length + padLen);
+  padded.set(bytes);
+  padded[bytes.length] = 0x01;
+  padded[padded.length - 1] |= 0x80;
+
+  let st = Array.from({ length: 5 }, () => new Array(5).fill(0n));
+  for (let off = 0; off < padded.length; off += rate) {
+    for (let i = 0; i < rate / 8; i++) {
+      let lane = 0n;
+      for (let b = 0; b < 8; b++) lane |= BigInt(padded[off + i * 8 + b]) << BigInt(b * 8);
+      st[i % 5][Math.floor(i / 5)] ^= lane;
+    }
+    for (let r = 0; r < 24; r++) {
+      const c = new Array(5);
+      for (let x = 0; x < 5; x++) c[x] = st[x][0] ^ st[x][1] ^ st[x][2] ^ st[x][3] ^ st[x][4];
+      const d = new Array(5);
+      for (let x = 0; x < 5; x++) d[x] = c[(x + 4) % 5] ^ rol64(c[(x + 1) % 5], 1);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) st[x][y] ^= d[x];
+      const b = Array.from({ length: 5 }, () => new Array(5).fill(0n));
+      for (let x = 0; x < 5; x++) {
+        for (let y = 0; y < 5; y++) {
+          b[y][(2 * x + 3 * y) % 5] = rol64(st[x][y], KECCAK_RHO[x][y]);
+        }
+      }
+      for (let x = 0; x < 5; x++) {
+        for (let y = 0; y < 5; y++) {
+          st[x][y] = b[x][y] ^ (((~b[(x + 1) % 5][y]) & MASK64) & b[(x + 2) % 5][y]);
+        }
+      }
+      st[0][0] ^= KECCAK_RC[r];
+    }
+  }
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 4; i++) {
+    const lane = st[i % 5][Math.floor(i / 5)];
+    for (let b = 0; b < 8; b++) out[i * 8 + b] = Number((lane >> BigInt(b * 8)) & 0xffn);
+  }
+  return out;
+}
+
+const utf8 = (s) => new TextEncoder().encode(s);
+function toHex(u8) {
+  let s = "0x";
+  for (let i = 0; i < u8.length; i++) s += u8[i].toString(16).padStart(2, "0");
+  return s;
+}
+function fromHex(hex) {
+  const clean = hex.startsWith("0x") || hex.startsWith("0X") ? hex.slice(2) : hex;
+  if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(clean)) throw new Error("Invalid hex: " + hex);
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+function addrBytes(a) {
+  const b = fromHex(a.trim());
+  if (b.length !== 20) throw new Error("Address must be 20 bytes: " + a);
+  return b;
+}
+function concatBytes(...arrs) {
+  let len = 0;
+  for (const a of arrs) len += a.length;
+  const out = new Uint8Array(len);
+  let off = 0;
+  for (const a of arrs) { out.set(a, off); off += a.length; }
+  return out;
+}
+function u32be(n) {
+  const b = new Uint8Array(4);
+  const v = BigInt(n);
+  for (let i = 3; i >= 0; i--) b[3 - i] = Number((v >> BigInt(i * 8)) & 0xffn);
+  return b;
+}
+function u64be(n) {
+  const b = new Uint8Array(8);
+  const v = BigInt(n);
+  if (v < 0n || v >= (1n << 64n)) throw new Error("u64 out of range: " + v);
+  for (let i = 7; i >= 0; i--) b[7 - i] = Number((v >> BigInt(i * 8)) & 0xffn);
+  return b;
+}
+function i128be(n) {
+  let v = BigInt(n);
+  if (v < -(1n << 127n) || v >= (1n << 127n)) throw new Error("i128 out of range");
+  if (v < 0n) v = (1n << 128n) + v;
+  const b = new Uint8Array(16);
+  for (let i = 15; i >= 0; i--) b[15 - i] = Number((v >> BigInt(i * 8)) & 0xffn);
+  return b;
+}
+function fnSelector(sig) {
+  return toHex(keccak256(utf8(sig))).slice(0, 10);
+}
+function padWord(val) {
+  return BigInt(val).toString(16).padStart(64, "0");
+}
+function padAddr32(addr) {
+  const clean = addr.toLowerCase().replace(/^0x/, "");
+  if (!/^[0-9a-f]{40}$/.test(clean)) throw new Error("Bad address: " + addr);
+  return "0".repeat(24) + clean;
+}
+function padRight32Hex(hexNoPrefix) {
+  const rem = hexNoPrefix.length % 64;
+  return rem === 0 ? hexNoPrefix : hexNoPrefix + "0".repeat(64 - rem);
+}
+function parseDecimalScaled(str, scale, maxUserDecimals = scale) {
+  const t = String(str).trim().replace(/,/g, "");
+  if (!/^\d+(\.\d+)?$/.test(t)) throw new Error("Invalid positive decimal amount: " + str);
+  const [intPart, fracPart = ""] = t.split(".");
+  if (fracPart.length > maxUserDecimals) {
+    throw new Error(`Too many decimal places (max ${maxUserDecimals}): ${str}`);
+  }
+  const paddedFrac = fracPart.padEnd(scale, "0");
+  const val = BigInt(intPart + paddedFrac);
+  if (val <= 0n) throw new Error("Amount must be > 0");
+  return val;
+}
+function formatScaled(rawBigInt, decimals, maxDisplayDecimals = 6) {
+  const neg = rawBigInt < 0n;
+  const v = neg ? -rawBigInt : rawBigInt;
+  const base = 10n ** BigInt(decimals);
+  const intPart = v / base;
+  const fracRaw = (v % base).toString().padStart(decimals, "0").slice(0, maxDisplayDecimals).replace(/0+$/, "");
+  return (neg ? "-" : "") + intPart.toString() + (fracRaw ? "." + fracRaw : "");
+}
+function formatZroPretty(rawBigInt, decimals) {
+  const s = formatScaled(rawBigInt, decimals, 6);
+  const [i, f] = s.split(".");
+  const iFmt = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return f ? `${iFmt}.${f}` : iFmt;
+}
+
+// Self-check Keccak-256 on boot
+if (toHex(keccak256(utf8("atlas"))) !== TX_DOMAIN_SALT) {
+  throw new Error("FATAL: Keccak-256 self-check failed");
+}
+
+// =============================================================================
+// LayerZero ZRO OFT (Ethereum -> Zero EVM Zone -> ATLAS Zone 33003) ABI Encoders
+// =============================================================================
+const SEL_BALANCE_OF = fnSelector("balanceOf(address)");
+const SEL_PEERS = fnSelector("peers(uint32)");
+const SEL_APPROVAL_REQUIRED = fnSelector("approvalRequired()");
+const SEL_QUOTE_OFT = fnSelector("quoteOFT((uint32,bytes32,uint256,uint256,bytes,bytes,bytes))");
+const SEL_QUOTE_SEND = fnSelector("quoteSend((uint32,bytes32,uint256,uint256,bytes,bytes,bytes),bool)");
+const SEL_OFT_SEND = fnSelector("send((uint32,bytes32,uint256,uint256,bytes,bytes,bytes),(uint256,uint256),address)");
+
+const SEL_COMPOSER_OFT = fnSelector("OFT()");
+const SEL_COMPOSER_ROUTER = fnSelector("ROUTER()");
+const SEL_COMPOSER_TOKEN = fnSelector("TOKEN()");
+const SEL_COMPOSER_ENDPOINT = fnSelector("ENDPOINT()");
+const SEL_COMPOSER_DECODE = fnSelector("decode(bytes)");
+const SEL_AIRLOCK_ACTIVE = fnSelector("isActiveZone(uint64)");
+const SEL_DEFAULT_PAUSED = fnSelector("defaultPaused()");
+const SEL_CREDIT_REDIRECT = fnSelector("creditRedirectConfig()");
+const SEL_RATE_LIMIT_USAGES = fnSelector("getRateLimitUsages(uint256)");
+
+function buildAtlasComposeMsgHex(recipientAddr) {
+  // abi.encode(uint64(33003), bytes(20-byte recipient))
+  const clean = recipientAddr.toLowerCase().replace(/^0x/, "");
+  if (!/^[0-9a-f]{40}$/.test(clean)) throw new Error("Recipient must be 20-byte EVM address");
+  return (
+    padWord(ATLAS_CHAIN_ID) +
+    padWord(0x40) +
+    padWord(20) +
+    clean + "0".repeat(24)
+  );
+}
+
+function encodeOftSendParamTupleHex(amountLD, minAmountLD, recipientAddr) {
+  const amt = BigInt(amountLD);
+  const minAmt = BigInt(minAmountLD);
+  if (amt <= 0n || amt % (10n ** 12n) !== 0n) {
+    throw new Error("amountLD must be positive and a multiple of 10^12 wei (max 6 decimal places for ZRO OFT)");
+  }
+  const composeHex = buildAtlasComposeMsgHex(recipientAddr);
+  const extraBlock = padWord(LZ_EXTRA_OPTIONS_HEX.length / 2) + padRight32Hex(LZ_EXTRA_OPTIONS_HEX);
+  const composeBlock = padWord(composeHex.length / 2) + padRight32Hex(composeHex);
+  const oftCmdBlock = padWord(0);
+
+  const offExtra = 7 * 32;
+  const offCompose = offExtra + extraBlock.length / 2;
+  const offOftCmd = offCompose + composeBlock.length / 2;
+
+  return (
+    padWord(ZERO_EVM_EID) +
+    padAddr32(ZONE_COMPOSER_NATIVE) +
+    padWord(amt) +
+    padWord(minAmt) +
+    padWord(offExtra) +
+    padWord(offCompose) +
+    padWord(offOftCmd) +
+    extraBlock +
+    composeBlock +
+    oftCmdBlock
+  );
+}
+
+function encodeQuoteOftCalldata(amountLD, recipientAddr) {
+  return SEL_QUOTE_OFT + padWord(0x20) + encodeOftSendParamTupleHex(amountLD, amountLD, recipientAddr);
+}
+
+function encodeQuoteSendCalldata(amountLD, recipientAddr) {
+  return SEL_QUOTE_SEND + padWord(0x40) + padWord(0) + encodeOftSendParamTupleHex(amountLD, amountLD, recipientAddr);
+}
+
+function encodeOftSendCalldata(amountLD, minAmountLD, nativeFee, refundAddr, recipientAddr) {
+  return (
+    SEL_OFT_SEND +
+    padWord(0x80) +
+    padWord(nativeFee) +
+    padWord(0) +
+    padAddr32(refundAddr) +
+    encodeOftSendParamTupleHex(amountLD, minAmountLD, recipientAddr)
+  );
+}
+
+// =============================================================================
+// Canonical ATLAS Stake (0x4472) Wire Body & Typed Envelope Builders
+// =============================================================================
+function encodeGaplessHeader(authority, signer, gaplessNonce, expiresAtSec) {
+  return concatBytes(
+    u32be(ATLAS_CHAIN_ID),
+    addrBytes(authority),
+    addrBytes(signer),
+    new Uint8Array([0x00]), // Nonce::Gapless tag
+    u64be(gaplessNonce),
+    u64be(expiresAtSec)
+  );
+}
+
+function encodeTypedEnvelope(txBody, domainChainId, sigHex) {
+  const sig = fromHex(sigHex);
+  if (sig.length !== 65) throw new Error(`Expected 65-byte ECDSA signature, got ${sig.length}`);
+  const r = sig.slice(0, 32);
+  const s = sig.slice(32, 64);
+  let v = sig[64];
+  if (v === 27 || v === 28) v -= 27;
+  if (v !== 0 && v !== 1) throw new Error(`Unexpected ECDSA v byte: ${sig[64]}`);
+  const sVal = BigInt(toHex(s));
+  if (sVal === 0n || sVal > SECP256K1_HALF_N) {
+    throw new Error("Signature has non-low-S value (refused by ATLAS)");
+  }
+  const env = concatBytes(
+    new Uint8Array([0x00, 0x11]), // txType=0, sigSuite=0x11 (Secp256k1Typed)
+    u32be(domainChainId),
+    r,
+    s,
+    new Uint8Array([v]),
+    txBody
+  );
+  return toHex(env);
+}
+
+function eip712Domain(domainChainId) {
+  return {
+    name: "atlas",
+    version: "1",
+    chainId: Number(domainChainId),
+    salt: TX_DOMAIN_SALT,
+  };
+}
+
+function buildStake(p) {
+  const body = concatBytes(
+    encodeGaplessHeader(p.authority, p.signer, p.nonce, p.expiresAt),
+    SELECTOR_ATLAS.STAKE,
+    addrBytes(p.account),
+    u32be(p.asset),
+    i128be(p.amountRaw)
+  );
+  const typedData = {
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "salt", type: "bytes32" },
+      ],
+      AtlasTransaction: [
+        { name: "txType", type: "uint8" },
+        { name: "sigSuite", type: "bytes1" },
+        { name: "transaction", type: "Transaction_Gapless" },
+      ],
+      Transaction_Gapless: [
+        { name: "chainId", type: "uint32" },
+        { name: "authority", type: "address" },
+        { name: "signer", type: "address" },
+        { name: "nonce", type: "Nonce_Gapless" },
+        { name: "selector", type: "bytes2" },
+        { name: "command", type: "Stake" },
+      ],
+      Nonce_Gapless: [
+        { name: "Gapless", type: "bool" },
+        { name: "gapless_nonce", type: "uint64" },
+        { name: "expires_at", type: "uint64" },
+      ],
+      Stake: [
+        { name: "account", type: "address" },
+        { name: "asset", type: "uint32" },
+        { name: "amount", type: "int128" },
+      ],
+    },
+    primaryType: "AtlasTransaction",
+    domain: eip712Domain(p.domainChainId),
+    message: {
+      txType: 0,
+      sigSuite: "0x11",
+      transaction: {
+        chainId: ATLAS_CHAIN_ID,
+        authority: p.authority,
+        signer: p.signer,
+        nonce: {
+          Gapless: true,
+          gapless_nonce: String(p.nonce),
+          expires_at: String(p.expiresAt),
+        },
+        selector: toHex(SELECTOR_ATLAS.STAKE),
+        command: {
+          account: p.account,
+          asset: p.asset,
+          amount: String(p.amountRaw),
+        },
+      },
+    },
+  };
+  return { body, typedData };
+}
+
+// =============================================================================
+// App State & RPC Helpers
+// =============================================================================
+const state = {
+  provider: null,
+  providerName: null,
+  connectedAddr: null,
+  domainChainId: null,
+  discoveredProviders: [],
+  ethZroWei: null,
+  ethGasWei: null,
+  atlasCrossZroRaw12: null,
+  atlasCrossZroStr: "0",
+  atlasStakedZroRaw12: null,
+  atlasStakedZroStr: "0",
+  lastBridgeTxHash: null,
+  pollTimer: null,
+  busy: false,
+  rpcId: 1,
+  initialBridgeFilled: false,
+  initialStakeFilled: false,
+};
+
+function log(msg, cls = "") {
+  const box = document.getElementById("logBox");
+  const ts = new Date().toISOString().slice(11, 23);
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = `[${ts}] ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setBadge(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = "badge" + (cls ? " " + cls : "");
+}
+
+function showBanner(id, htmlText, cls) {
+  const el = document.getElementById(id);
+  el.innerHTML = htmlText;
+  el.className = "note" + (cls ? " " + cls : "");
+  el.style.display = "block";
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function jsonRpc(url, method, params) {
+  const id = state.rpcId++;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} on ${url} ${method}`);
+  const j = await res.json();
+  if (j.error) {
+    throw new Error(`${method} error ${j.error.code}: ${j.error.message}${j.error.data ? " " + JSON.stringify(j.error.data) : ""}`);
+  }
+  return j.result;
+}
+
+async function ethRpc(method, params) {
+  // Prefer Rabby's own Ethereum RPC if connected on chainId 1
+  if (state.provider && state.domainChainId === ETH_CHAIN_ID) {
+    try {
+      return await state.provider.request({ method, params });
+    } catch (_) {
+      // fall back to public RPCs for read calls
+    }
+  }
+  let lastErr;
+  for (const url of ETH_RPCS) {
+    try {
+      return await jsonRpc(url, method, params);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("All Ethereum RPCs failed");
+}
+
+async function zeroRpc(method, params) {
+  return await jsonRpc(ZERO_EVM_RPC, method, params);
+}
+
+async function atlasRpcOk(path, method, params) {
+  return await jsonRpc(ATLAS_API + path, method, params);
+}
+
+// =============================================================================
+// Wallet Discovery (EIP-6963, Rabby preferred)
+// =============================================================================
+window.addEventListener("eip6963:announceProvider", (ev) => {
+  const d = ev.detail;
+  if (!d || !d.provider) return;
+  if (!state.discoveredProviders.some((p) => p.info.uuid === d.info.uuid)) {
+    state.discoveredProviders.push(d);
+    log(`Discovered wallet via EIP-6963: ${d.info.name} (${d.info.rdns})`);
+  }
+});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+function pickWalletProvider() {
+  const rabby = state.discoveredProviders.find(
+    (p) => (p.info.rdns || "").toLowerCase().includes("rabby") || (p.info.name || "").toLowerCase().includes("rabby")
+  );
+  if (rabby) return { provider: rabby.provider, name: `${rabby.info.name} (EIP-6963)` };
+  if (window.ethereum) {
+    if (Array.isArray(window.ethereum.providers)) {
+      const r = window.ethereum.providers.find((x) => x.isRabby);
+      if (r) return { provider: r, name: "Rabby (window.ethereum.providers)" };
+    }
+    if (window.ethereum.isRabby) return { provider: window.ethereum, name: "Rabby (window.ethereum)" };
+  }
+  if (state.discoveredProviders.length > 0) {
+    const p = state.discoveredProviders[0];
+    return { provider: p.provider, name: `${p.info.name} (EIP-6963)` };
+  }
+  if (window.ethereum) return { provider: window.ethereum, name: "Injected EVM Wallet" };
+  return null;
+}
+
+function updateWalletUi() {
+  document.getElementById("connAddr").textContent = state.connectedAddr || "—";
+  const chainLabel = state.domainChainId === 1 ? "Ethereum Mainnet (1)" : `chainId ${state.domainChainId ?? "?"}`;
+  document.getElementById("connMeta").textContent = state.providerName ? `${state.providerName} · ${chainLabel}` : "—";
+  if (!state.connectedAddr) {
+    setBadge("walletBadge", "Disconnected", "warn");
+  } else if (state.connectedAddr.toLowerCase() === EXPECTED_OWNER.toLowerCase()) {
+    setBadge("walletBadge", "Connected (Owner Verified)", "ok");
+  } else {
+    setBadge("walletBadge", "Wrong Wallet!", "err");
+  }
+}
+
+let listenersAttached = false;
+async function connectWallet() {
+  const picked = pickWalletProvider();
+  if (!picked) {
+    const msg = "No EVM wallet found. Open this HTTPS link in Brave with Rabby unlocked.";
+    log(msg, "err-txt");
+    throw new Error(msg);
+  }
+  state.provider = picked.provider;
+  state.providerName = picked.name;
+  const accounts = await state.provider.request({ method: "eth_requestAccounts" });
+  const chainHex = await state.provider.request({ method: "eth_chainId" });
+  state.connectedAddr = accounts[0] || null;
+  state.domainChainId = Number(BigInt(chainHex));
+  updateWalletUi();
+
+  if (state.connectedAddr && state.connectedAddr.toLowerCase() === EXPECTED_OWNER.toLowerCase()) {
+    log(`Connected ${state.providerName}: ${state.connectedAddr} (chainId=${state.domainChainId})`, "ok-txt");
+  } else {
+    log(`WARNING: Connected ${state.connectedAddr}, expected ${EXPECTED_OWNER}. Switch account in Rabby.`, "err-txt");
+  }
+
+  if (state.provider.on && !listenersAttached) {
+    listenersAttached = true;
+    state.provider.on("accountsChanged", (accs) => {
+      state.connectedAddr = accs[0] || null;
+      updateWalletUi();
+    });
+    state.provider.on("chainChanged", (hex) => {
+      state.domainChainId = Number(BigInt(hex));
+      updateWalletUi();
+    });
+  }
+}
+
+function requireOwnerWallet() {
+  if (!state.provider || !state.connectedAddr) throw new Error("Connect Rabby wallet first.");
+  if (state.connectedAddr.toLowerCase() !== EXPECTED_OWNER.toLowerCase()) {
+    throw new Error(`Connected wallet ${state.connectedAddr} does not match expected owner ${EXPECTED_OWNER}`);
+  }
+}
+
+async function ensureEthereumMainnet() {
+  requireOwnerWallet();
+  let chainHex = await state.provider.request({ method: "eth_chainId" });
+  let cid = Number(BigInt(chainHex));
+  if (cid !== ETH_CHAIN_ID) {
+    log(`Switching Rabby from chainId ${cid} to Ethereum Mainnet (1)…`, "warn-txt");
+    await state.provider.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: "0x1" }],
+    });
+    chainHex = await state.provider.request({ method: "eth_chainId" });
+    cid = Number(BigInt(chainHex));
+    if (cid !== ETH_CHAIN_ID) throw new Error(`Wallet stayed on chainId ${cid}; switch to Ethereum Mainnet (1).`);
+  }
+  state.domainChainId = cid;
+  updateWalletUi();
+}
+
+// =============================================================================
+// On-Chain & ATLAS Verification + Live State Refresh
+// =============================================================================
+function stakingDiscountPct(stakedRaw12) {
+  const z = Number(stakedRaw12 / (10n ** 12n));
+  if (z >= 1_000_000) return "40% off (MAX tier: 2.70 bp crypto / 0.54 bp RWA)";
+  if (z >= 200_000) return "30% off";
+  if (z >= 20_000) return "20% off (current: 3.60 bp crypto / 0.72 bp RWA)";
+  if (z >= 2_000) return "15% off";
+  if (z >= 200) return "10% off";
+  if (z >= 20) return "5% off";
+  return "0%";
+}
+
+async function verifyZeroRoutePreflight(requiredWei) {
+  const composeHex = buildAtlasComposeMsgHex(EXPECTED_OWNER);
+  const decodeCalldata = SEL_COMPOSER_DECODE + padWord(0x20) + padWord(composeHex.length / 2) + padRight32Hex(composeHex);
+
+  const [
+    ethPeer,
+    approvalReq,
+    compOft,
+    compRouter,
+    compToken,
+    compEndpoint,
+    airlockAtlasActive,
+    defaultPaused,
+    creditRedirect,
+    oftNativeBalHex,
+    rateUsageHex,
+    decodeRes,
+  ] = await Promise.all([
+    ethRpc("eth_call", [{ to: ZRO_OFT_ETH, data: SEL_PEERS + padWord(ZERO_EVM_EID) }, "latest"]),
+    ethRpc("eth_call", [{ to: ZRO_OFT_ETH, data: SEL_APPROVAL_REQUIRED }, "latest"]),
+    zeroRpc("eth_call", [{ to: ZONE_COMPOSER_NATIVE, data: SEL_COMPOSER_OFT }, "latest"]),
+    zeroRpc("eth_call", [{ to: ZONE_COMPOSER_NATIVE, data: SEL_COMPOSER_ROUTER }, "latest"]),
+    zeroRpc("eth_call", [{ to: ZONE_COMPOSER_NATIVE, data: SEL_COMPOSER_TOKEN }, "latest"]),
+    zeroRpc("eth_call", [{ to: ZONE_COMPOSER_NATIVE, data: SEL_COMPOSER_ENDPOINT }, "latest"]),
+    zeroRpc("eth_call", [{ to: AIRLOCK_ZERO, data: SEL_AIRLOCK_ACTIVE + padWord(ATLAS_CHAIN_ID) }, "latest"]),
+    zeroRpc("eth_call", [{ to: OFT_NATIVE_ZERO, data: SEL_DEFAULT_PAUSED }, "latest"]),
+    zeroRpc("eth_call", [{ to: OFT_NATIVE_ZERO, data: SEL_CREDIT_REDIRECT }, "latest"]),
+    zeroRpc("eth_getBalance", [OFT_NATIVE_ZERO, "latest"]),
+    zeroRpc("eth_call", [{ to: OFT_NATIVE_ZERO, data: SEL_RATE_LIMIT_USAGES + padWord(ETH_LZ_EID) }, "latest"]),
+    zeroRpc("eth_call", [{ to: ZONE_COMPOSER_NATIVE, data: decodeCalldata }, "latest"]),
+  ]);
+
+  if (ethPeer.toLowerCase() !== "0x" + padAddr32(OFT_NATIVE_ZERO)) {
+    throw new Error(`Unexpected ZRO OFT peer(33002): ${ethPeer}`);
+  }
+  if (BigInt(approvalReq) !== 0n) {
+    throw new Error(`Unexpected approvalRequired()=${approvalReq}`);
+  }
+  if (compOft.toLowerCase() !== "0x" + padAddr32(OFT_NATIVE_ZERO)) {
+    throw new Error(`ZoneComposerNative.OFT() mismatch: ${compOft}`);
+  }
+  if (compRouter.toLowerCase() !== "0x" + padAddr32(AIRLOCK_ZERO)) {
+    throw new Error(`ZoneComposerNative.ROUTER() mismatch: ${compRouter}`);
+  }
+  if (BigInt(compToken) !== 0n) {
+    throw new Error(`ZoneComposerNative.TOKEN() expected 0x0 (native ZRO), got ${compToken}`);
+  }
+  if (compEndpoint.toLowerCase() !== "0x" + padAddr32(LZ_ENDPOINT_ZERO)) {
+    throw new Error(`ZoneComposerNative.ENDPOINT() mismatch: ${compEndpoint}`);
+  }
+  if (BigInt(airlockAtlasActive) !== 1n) {
+    throw new Error(`Airlock.isActiveZone(33003) is FALSE — ATLAS deposit route inactive!`);
+  }
+  if (BigInt(defaultPaused) !== 0n) {
+    throw new Error(`OFTNative on Zero EVM Zone is PAUSED!`);
+  }
+  if (BigInt(creditRedirect.slice(0, 66)) !== 0n) {
+    throw new Error(`OFTNative creditRedirect is active (${creditRedirect}) — refusing send!`);
+  }
+
+  // Verify ZoneComposerNative.decode(composeMsg) returns (33003, 20-byte EXPECTED_OWNER, empty memo)
+  const dh = decodeRes.replace(/^0x/, "").toLowerCase();
+  const decodedZone = BigInt("0x" + dh.slice(0, 64));
+  const decodedRecipLen = BigInt("0x" + dh.slice(192, 256));
+  const decodedRecip = "0x" + dh.slice(256, 296);
+  if (decodedZone !== BigInt(ATLAS_CHAIN_ID)) {
+    throw new Error(`ZoneComposerNative decoded dstZone=${decodedZone}, expected ${ATLAS_CHAIN_ID}`);
+  }
+  if (decodedRecipLen !== 20n || decodedRecip !== EXPECTED_OWNER.toLowerCase()) {
+    throw new Error(`ZoneComposerNative decoded recipient=${decodedRecip} (len ${decodedRecipLen}), expected ${EXPECTED_OWNER}`);
+  }
+
+  const oftNativeBalWei = BigInt(oftNativeBalHex);
+  const rh = rateUsageHex.replace(/^0x/, "");
+  const inboundRemainingWei = BigInt("0x" + rh.slice(192, 256));
+
+  if (requiredWei > 0n) {
+    if (oftNativeBalWei < requiredWei) {
+      throw new Error(`OFTNative balance (${formatZroPretty(oftNativeBalWei, 18)} ZRO) < requested amount!`);
+    }
+    if (inboundRemainingWei < requiredWei) {
+      throw new Error(`OFTNative Ethereum inbound rate limit remaining (${formatZroPretty(inboundRemainingWei, 18)} ZRO) < requested amount!`);
+    }
+  }
+
+  return { oftNativeBalWei, inboundRemainingWei };
+}
+
+function findZroRow(arr) {
+  if (!Array.isArray(arr)) return null;
+  return arr.find((b) => b.asset === "ZRO" || b.assetId === 0) || null;
+}
+
+async function refreshAllState() {
+  const mainLower = EXPECTED_OWNER.toLowerCase();
+  try {
+    const [zroHex, ethHex, mainSt, keysRes] = await Promise.all([
+      ethRpc("eth_call", [{ to: ZRO_OFT_ETH, data: SEL_BALANCE_OF + padAddr32(EXPECTED_OWNER) }, "latest"]),
+      ethRpc("eth_getBalance", [EXPECTED_OWNER, "latest"]),
+      atlasRpcOk("/account/rpc", "atlas.getAccountState", { accountAddress: mainLower }),
+      atlasRpcOk("/account/rpc", "atlas.getKeys", { accountAddress: mainLower }),
+    ]);
+
+    state.ethZroWei = BigInt(zroHex);
+    state.ethGasWei = BigInt(ethHex);
+    // Floor Ethereum ZRO to 6 decimals (OFT shared decimals = 6)
+    const ethZroFlooredWei = (state.ethZroWei / (10n ** 12n)) * (10n ** 12n);
+
+    document.getElementById("ethZroBig").textContent = `${formatZroPretty(state.ethZroWei, 18)} ZRO`;
+    document.getElementById("ethGas").textContent = `${formatScaled(state.ethGasWei, 18, 6)} ETH`;
+    setBadge("ethBadge", ethZroFlooredWei > 0n ? "ZRO Ready" : "0 ZRO on Eth", ethZroFlooredWei > 0n ? "ok" : "warn");
+
+    const crossZro = findZroRow(mainSt?.cross?.balances);
+    const stakedZro = findZroRow(mainSt?.staked);
+    state.atlasCrossZroStr = crossZro?.available ?? "0";
+    state.atlasStakedZroStr = stakedZro?.available ?? "0";
+    state.atlasCrossZroRaw12 = state.atlasCrossZroStr === "0" ? 0n : parseDecimalScaled(state.atlasCrossZroStr, 12, 12);
+    state.atlasStakedZroRaw12 = state.atlasStakedZroStr === "0" ? 0n : parseDecimalScaled(state.atlasStakedZroStr, 12, 12);
+
+    const target1M = 1_000_000n * (10n ** 12n);
+    const stillNeedStake12 = state.atlasStakedZroRaw12 >= target1M ? 0n : (target1M - state.atlasStakedZroRaw12);
+
+    document.getElementById("atlasStakedBig").textContent = `${formatZroPretty(state.atlasStakedZroRaw12, 12)} ZRO staked`;
+    document.getElementById("atlasCrossZro").textContent = `${formatZroPretty(state.atlasCrossZroRaw12, 12)} ZRO`;
+    document.getElementById("atlasDiscount").textContent = stakingDiscountPct(state.atlasStakedZroRaw12);
+    document.getElementById("atlasNeeded").textContent = stillNeedStake12 === 0n
+      ? "0 ZRO (1,000,000+ target reached!)"
+      : `${formatZroPretty(stillNeedStake12, 12)} ZRO more to stake`;
+
+    if (state.atlasStakedZroRaw12 >= target1M) {
+      setBadge("atlasBadge", "40% Tier Active (≥1M)", "ok");
+      setBadge("stakeBadge", "1,000,000+ Staked", "ok");
+    } else if (state.atlasCrossZroRaw12 >= stillNeedStake12) {
+      setBadge("atlasBadge", "Ready to Stake 1M", "ok");
+      setBadge("stakeBadge", "Ready to Sign", "ok");
+    } else if (state.atlasCrossZroRaw12 > 0n) {
+      setBadge("atlasBadge", "Active (20% Tier)", "warn");
+      setBadge("stakeBadge", `${formatZroPretty(state.atlasCrossZroRaw12, 12)} ZRO in Cross`, "warn");
+    } else {
+      setBadge("atlasBadge", "Active (20% Tier)", "warn");
+      setBadge("stakeBadge", "Waiting for Bridge", "warn");
+    }
+
+    const ownerKey = (keysRes?.keys || []).find((k) => k.instructionKey.toLowerCase() === mainLower);
+    const ownerBind = (ownerKey?.bindings || []).find((b) => b.accountAddress.toLowerCase() === mainLower);
+    document.getElementById("mainNonce").textContent = ownerBind && ownerBind.nonceMode === "GAPLESS"
+      ? `${BigInt(ownerBind.lastGaplessNonce || "0") + 1n} (GAPLESS)`
+      : "Not bound";
+
+    // Auto-populate default inputs once on load
+    if (!state.initialBridgeFilled && ethZroFlooredWei > 0n) {
+      document.getElementById("bridgeAmount").value = formatScaled(ethZroFlooredWei, 18, 6);
+      state.initialBridgeFilled = true;
+    }
+    if (!state.initialStakeFilled) {
+      if (stillNeedStake12 > 0n) {
+        document.getElementById("stakeAmount").value = formatScaled(stillNeedStake12, 12, 8);
+      }
+      state.initialStakeFilled = true;
+    }
+
+    // Check Zero EVM route + quoteSend live
+    const quoteAmt = ethZroFlooredWei > 0n ? ethZroFlooredWei : 10n * (10n ** 18n);
+    const [routeInfo, qsRes] = await Promise.all([
+      verifyZeroRoutePreflight(0n),
+      ethRpc("eth_call", [{ to: ZRO_OFT_ETH, data: encodeQuoteSendCalldata(quoteAmt, EXPECTED_OWNER) }, "latest"]),
+    ]);
+    const feeWei = BigInt("0x" + qsRes.replace(/^0x/, "").slice(0, 64));
+    document.getElementById("lzFeeEst").textContent = `${formatScaled(feeWei, 18, 6)} ETH`;
+    document.getElementById("zeroChecks").textContent =
+      `PASS · Zone 33003 active · Limit ${formatZroPretty(routeInfo.inboundRemainingWei, 18)} ZRO/hr`;
+
+    log(
+      `Live state: Eth=${formatZroPretty(state.ethZroWei, 18)} ZRO (${formatScaled(state.ethGasWei, 18, 5)} ETH) | ` +
+      `ATLAS Cross=${formatZroPretty(state.atlasCrossZroRaw12, 12)} ZRO | ATLAS Staked=${formatZroPretty(state.atlasStakedZroRaw12, 12)} ZRO`
+    );
+  } catch (e) {
+    setBadge("ethBadge", "RPC Error", "err");
+    document.getElementById("zeroChecks").textContent = "Check failed: " + e.message;
+    log("Refresh error: " + e.message, "err-txt");
+  }
+}
+
+async function pollBridgeDelivery(txHash) {
+  try {
+    const res = await fetch(`${LZ_SCAN_API}/v1/messages/tx/${txHash}`);
+    if (res.ok) {
+      const j = await res.json();
+      const row = j?.data?.[0];
+      if (row) {
+        const st = row.status?.name || row.destination?.status || "INFLIGHT";
+        const compSt = row.destination?.lzCompose?.status || "PENDING";
+        log(`LayerZero Scan [${txHash.slice(0, 10)}…]: message=${st}, lzCompose=${compSt}`);
+        if (st === "DELIVERED" && compSt === "SUCCEEDED") {
+          setBadge("bridgeBadge", "Delivered to ATLAS", "ok");
+          showBanner(
+            "bridgeBanner",
+            `<strong>Delivered to ATLAS Main!</strong> ` +
+            `<a href="https://layerzeroscan.com/tx/${escapeHtml(txHash)}" target="_blank" rel="noopener">View on LayerZero Scan</a> · ` +
+            `Proceed to <strong>Step 2</strong> below to stake.`,
+            "ok"
+          );
+          if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+          await refreshAllState();
+          return;
+        }
+      }
+    }
+    await refreshAllState();
+  } catch (e) {
+    log("Delivery poll note: " + e.message, "warn-txt");
+  }
+}
+
+// =============================================================================
+// ATLAS Signing Helpers (Step 2)
+// =============================================================================
+async function verifyAtlasVersionAndServerTime() {
+  const ver = await atlasRpcOk("/market/rpc", "atlas.getVersion", {});
+  const cid = ver?.signing?.chainId;
+  const salt = ver?.signing?.transactionDomain?.salt;
+  if (cid !== ATLAS_CHAIN_ID) throw new Error(`Unexpected ATLAS chainId ${cid} (expected ${ATLAS_CHAIN_ID})`);
+  if ((salt || "").toLowerCase() !== TX_DOMAIN_SALT) throw new Error(`Unexpected txDomainSalt ${salt}`);
+  const serverMs = await atlasRpcOk("/seq/rpc", "atlas.getTime", {});
+  if (typeof serverMs !== "number" || serverMs <= 0) throw new Error("Bad atlas.getTime response");
+  return Math.floor(serverMs / 1000);
+}
+
+async function getNextMainBoundKeyNonce() {
+  const r = await atlasRpcOk("/account/rpc", "atlas.getKeys", { accountAddress: EXPECTED_OWNER.toLowerCase() });
+  const k = (r.keys || []).find((x) => x.instructionKey.toLowerCase() === EXPECTED_OWNER.toLowerCase());
+  if (!k) throw new Error("Owner key is not bound to Main as a Full instruction key.");
+  const b = (k.bindings || []).find((x) => x.accountAddress.toLowerCase() === EXPECTED_OWNER.toLowerCase());
+  if (!b) throw new Error("Owner key has no binding on Main.");
+  if (b.nonceMode !== "GAPLESS") throw new Error(`Expected GAPLESS binding for owner key on Main (got ${b.nonceMode}).`);
+  return BigInt(b.lastGaplessNonce || "0") + 1n;
+}
+
+async function signTypedData(typedData) {
+  requireOwnerWallet();
+  const chainHex = await state.provider.request({ method: "eth_chainId" });
+  const cid = Number(BigInt(chainHex));
+  state.domainChainId = cid;
+  typedData.domain.chainId = cid;
+  updateWalletUi();
+  log(`Requesting Rabby EIP-712 signature (domain chainId=${cid}, primary=${typedData.primaryType})…`);
+  const sig = await state.provider.request({
+    method: "eth_signTypedData_v4",
+    params: [state.connectedAddr, JSON.stringify(typedData)],
+  });
+  return { sig, domainChainId: cid };
+}
+
+// =============================================================================
+// Button Handlers
+// =============================================================================
+document.getElementById("btnConnect").addEventListener("click", async () => {
+  try { await connectWallet(); } catch (e) { log("Wallet connect failed: " + e.message, "err-txt"); }
+});
+
+document.getElementById("btnRefresh").addEventListener("click", refreshAllState);
+document.getElementById("btnClearLog").addEventListener("click", () => {
+  document.getElementById("logBox").innerHTML = "";
+});
+
+// Step 1 Quick-fill Chips
+document.getElementById("btnBridgeTest10").addEventListener("click", () => {
+  document.getElementById("bridgeAmount").value = "10";
+});
+
+document.getElementById("btnBridgeNeed1M").addEventListener("click", () => {
+  if (state.atlasStakedZroRaw12 === null || state.atlasCrossZroRaw12 === null) {
+    log("ATLAS balances not loaded yet.", "warn-txt");
+    return;
+  }
+  const target1M = 1_000_000n * (10n ** 12n);
+  const totalInAtlas12 = state.atlasStakedZroRaw12 + state.atlasCrossZroRaw12;
+  if (totalInAtlas12 >= target1M) {
+    log("You already have ≥ 1,000,000 ZRO inside ATLAS — no bridge needed, go straight to Step 2.", "ok-txt");
+    document.getElementById("bridgeAmount").value = "0";
+    return;
+  }
+  // Round UP to next whole ZRO so there's zero dust shortfall
+  const shortfall12 = target1M - totalInAtlas12;
+  const wholeZro = (shortfall12 + (10n ** 12n) - 1n) / (10n ** 12n);
+  document.getElementById("bridgeAmount").value = wholeZro.toString();
+});
+
+document.getElementById("btnBridgeMax").addEventListener("click", () => {
+  if (state.ethZroWei === null || state.ethZroWei <= 0n) {
+    log("Ethereum ZRO balance is zero or not loaded yet.", "warn-txt");
+    return;
+  }
+  const flooredWei = (state.ethZroWei / (10n ** 12n)) * (10n ** 12n);
+  document.getElementById("bridgeAmount").value = formatScaled(flooredWei, 18, 6);
+});
+
+document.getElementById("btnCheckBridge").addEventListener("click", async () => {
+  if (state.lastBridgeTxHash) await pollBridgeDelivery(state.lastBridgeTxHash);
+  else await refreshAllState();
+});
+
+// STEP 1: Bridge ZRO (Ethereum -> ATLAS Zone 33003)
+document.getElementById("btnBridge").addEventListener("click", async () => {
+  if (state.busy) return;
+  const btn = document.getElementById("btnBridge");
+  state.busy = true;
+  btn.disabled = true;
+  try {
+    if (!state.provider || !state.connectedAddr) await connectWallet();
+    await ensureEthereumMainnet();
+
+    const amountStr = document.getElementById("bridgeAmount").value.trim().replace(/,/g, "");
+    // ZRO OFT shared decimals = 6 => enforce <= 6 decimals so zero dust is lost
+    const amountWei = parseDecimalScaled(amountStr, 18, 6);
+
+    setBadge("bridgeBadge", "Running Preflight…", "warn");
+    log(`Running live preflight for ${amountStr} ZRO → ATLAS Main (Zone 33003)…`);
+
+    // 1. Fresh Ethereum ZRO + ETH balance check
+    const [zroHex, ethHex] = await Promise.all([
+      ethRpc("eth_call", [{ to: ZRO_OFT_ETH, data: SEL_BALANCE_OF + padAddr32(EXPECTED_OWNER) }, "latest"]),
+      ethRpc("eth_getBalance", [EXPECTED_OWNER, "latest"]),
+    ]);
+    const liveZroWei = BigInt(zroHex);
+    const liveEthWei = BigInt(ethHex);
+    if (amountWei > liveZroWei) {
+      throw new Error(`Requested ${amountStr} ZRO exceeds Ethereum balance (${formatZroPretty(liveZroWei, 18)} ZRO).`);
+    }
+
+    // 2. Verify Zero EVM Zone composer, Airlock Zone 33003, decode(composeMsg), liquidity & rate limit
+    const routeInfo = await verifyZeroRoutePreflight(amountWei);
+    log(
+      `Zero preflight PASS: Zone 33003 active, decode=(33003, ${EXPECTED_OWNER}), ` +
+      `OFTNative=${formatZroPretty(routeInfo.oftNativeBalWei, 18)} ZRO, inbound cap=${formatZroPretty(routeInfo.inboundRemainingWei, 18)} ZRO/hr`,
+      "ok-txt"
+    );
+
+    // 3. quoteOFT (verify exact 1:1 delivery, 0 bps fee) + quoteSend (exact ETH fee)
+    const [qOftRes, qSendRes] = await Promise.all([
+      ethRpc("eth_call", [{ to: ZRO_OFT_ETH, data: encodeQuoteOftCalldata(amountWei, EXPECTED_OWNER) }, "latest"]),
+      ethRpc("eth_call", [{ to: ZRO_OFT_ETH, data: encodeQuoteSendCalldata(amountWei, EXPECTED_OWNER) }, "latest"]),
+    ]);
+    const qh = qOftRes.replace(/^0x/, "");
+    // word[3]=amountSentLD, word[4]=amountReceivedLD
+    const sentLD = BigInt("0x" + qh.slice(192, 256));
+    const recvLD = BigInt("0x" + qh.slice(256, 320));
+    if (sentLD !== amountWei || recvLD !== amountWei) {
+      throw new Error(`quoteOFT mismatch: sentLD=${sentLD}, recvLD=${recvLD}, expected=${amountWei}`);
+    }
+    const nativeFee = BigInt("0x" + qSendRes.replace(/^0x/, "").slice(0, 64));
+    const lzTokenFee = BigInt("0x" + qSendRes.replace(/^0x/, "").slice(64, 128));
+    if (nativeFee <= 0n || lzTokenFee !== 0n) {
+      throw new Error(`Unexpected quoteSend fee: native=${nativeFee}, lzToken=${lzTokenFee}`);
+    }
+    if (liveEthWei < nativeFee + 2_000_000_000_000_000n) {
+      throw new Error(`Low ETH for gas + LZ fee: have ${formatScaled(liveEthWei, 18, 6)} ETH, LZ fee is ${formatScaled(nativeFee, 18, 6)} ETH.`);
+    }
+
+    // 4. Build exact send() calldata and simulate via eth_call + eth_estimateGas BEFORE Rabby prompt
+    const sendData = encodeOftSendCalldata(amountWei, amountWei, nativeFee, EXPECTED_OWNER, EXPECTED_OWNER);
+    const txObj = {
+      from: EXPECTED_OWNER,
+      to: ZRO_OFT_ETH,
+      value: "0x" + nativeFee.toString(16),
+      data: sendData,
+    };
+    await ethRpc("eth_call", [txObj, "latest"]);
+    const gasEstHex = await ethRpc("eth_estimateGas", [txObj]);
+    const gasLimit = (BigInt(gasEstHex) * 125n) / 100n;
+    log(
+      `Simulation PASS: amount=${amountStr} ZRO (0 fee), nativeFee=${formatScaled(nativeFee, 18, 6)} ETH, estGas=${BigInt(gasEstHex)}`,
+      "ok-txt"
+    );
+
+    // 5. Submit via Rabby
+    setBadge("bridgeBadge", "Sign in Rabby…", "warn");
+    const txHash = await state.provider.request({
+      method: "eth_sendTransaction",
+      params: [{ ...txObj, gas: "0x" + gasLimit.toString(16) }],
+    });
+    state.lastBridgeTxHash = txHash;
+    setBadge("bridgeBadge", "In Flight (~4 min)", "warn");
+    document.getElementById("btnCheckBridge").style.display = "inline-block";
+    log(`Ethereum bridge tx submitted: ${txHash}`, "ok-txt");
+    showBanner(
+      "bridgeBanner",
+      `<strong>Bridge tx sent (${escapeHtml(amountStr)} ZRO → ATLAS Main):</strong> ` +
+      `<a href="https://etherscan.io/tx/${escapeHtml(txHash)}" target="_blank" rel="noopener">Etherscan</a> · ` +
+      `<a href="https://layerzeroscan.com/tx/${escapeHtml(txHash)}" target="_blank" rel="noopener">LayerZero Scan</a><br/>` +
+      `Auto-polling delivery every 12 s (typically ~4 minutes). Once Cross ZRO updates, run <strong>Step 2</strong>.`,
+      "warn"
+    );
+
+    if (state.pollTimer) clearInterval(state.pollTimer);
+    state.pollTimer = setInterval(() => pollBridgeDelivery(txHash), 12000);
+    setTimeout(refreshAllState, 8000);
+  } catch (e) {
+    setBadge("bridgeBadge", "Failed", "err");
+    log("BRIDGE FAILED: " + e.message, "err-txt");
+    showBanner("bridgeBanner", "Bridge failed: " + escapeHtml(e.message), "err");
+  } finally {
+    state.busy = false;
+    btn.disabled = false;
+  }
+});
+
+// Step 2 Quick-fill Chips
+document.getElementById("btnStakeExact1M").addEventListener("click", () => {
+  if (state.atlasStakedZroRaw12 === null) {
+    log("ATLAS staked balance not loaded yet.", "warn-txt");
+    return;
+  }
+  const target1M = 1_000_000n * (10n ** 12n);
+  if (state.atlasStakedZroRaw12 >= target1M) {
+    log("Already at or above 1,000,000 ZRO staked!", "ok-txt");
+    document.getElementById("stakeAmount").value = "0";
+    return;
+  }
+  document.getElementById("stakeAmount").value = formatScaled(target1M - state.atlasStakedZroRaw12, 12, 8);
+});
+
+document.getElementById("btnStakeMaxCross").addEventListener("click", () => {
+  if (state.atlasCrossZroRaw12 === null || state.atlasCrossZroRaw12 <= 0n) {
+    log("ATLAS Cross ZRO balance is zero or not loaded yet.", "warn-txt");
+    return;
+  }
+  // Truncate to 8 decimals (ATLAS max precision)
+  const trunc12 = (state.atlasCrossZroRaw12 / 10_000n) * 10_000n;
+  document.getElementById("stakeAmount").value = formatScaled(trunc12, 12, 8);
+});
+
+// STEP 2: Stake ZRO inside ATLAS Main (Gas-free EIP-712)
+document.getElementById("btnStake").addEventListener("click", async () => {
+  if (state.busy) return;
+  const btn = document.getElementById("btnStake");
+  state.busy = true;
+  btn.disabled = true;
+  try {
+    if (!state.provider || !state.connectedAddr) await connectWallet();
+    requireOwnerWallet();
+
+    const amountStr = document.getElementById("stakeAmount").value.trim().replace(/,/g, "");
+    const amountRaw = parseDecimalScaled(amountStr, 12, 8); // ATLAS scale=10^12, max 8 user decimals
+
+    // Refresh live ATLAS Cross ZRO balance before signing
+    const mainSt = await atlasRpcOk("/account/rpc", "atlas.getAccountState", { accountAddress: EXPECTED_OWNER.toLowerCase() });
+    const crossZro = findZroRow(mainSt?.cross?.balances);
+    const availStr = crossZro?.available ?? "0";
+    const availRaw = availStr === "0" ? 0n : parseDecimalScaled(availStr, 12, 12);
+    if (amountRaw > availRaw) {
+      throw new Error(
+        `Requested ${amountStr} ZRO exceeds ATLAS Main Cross ZRO available (${availStr} ZRO). ` +
+        `Wait for Step 1 bridge delivery to complete first.`
+      );
+    }
+
+    setBadge("stakeBadge", "Preparing…", "warn");
+    const nowSec = await verifyAtlasVersionAndServerTime();
+    const nonce = await getNextMainBoundKeyNonce();
+
+    const { body, typedData } = buildStake({
+      authority: EXPECTED_OWNER,
+      signer: EXPECTED_OWNER,
+      account: EXPECTED_OWNER,
+      asset: 0, // ZRO
+      amountRaw,
+      nonce,
+      expiresAt: nowSec + 600,
+      domainChainId: state.domainChainId || 1,
+    });
+
+    setBadge("stakeBadge", "Sign in Rabby…", "warn");
+    const { sig, domainChainId } = await signTypedData(typedData);
+    const rawTx = encodeTypedEnvelope(body, domainChainId, sig);
+
+    setBadge("stakeBadge", "Submitting…", "warn");
+    log(`Submitting ATLAS Stake(${amountStr} ZRO, raw=${amountRaw}, nonce=${nonce}) on Main…`);
+    const res = await atlasRpcOk("/seq/tx", "atlas.sendRawTransaction", [rawTx]);
+
+    log("STAKE SUBMITTED: " + JSON.stringify(res), "ok-txt");
+    setBadge("stakeBadge", "Submitted", "ok");
+    showBanner(
+      "stakeBanner",
+      `<strong>Stake submitted for ${escapeHtml(amountStr)} ZRO!</strong> Sequencer response: <code>${escapeHtml(JSON.stringify(res))}</code>.<br/>` +
+      `Refreshing live staked balance… Fee discount updates to <strong>40% off</strong> at the next top-of-hour snapshot.`,
+      "ok"
+    );
+
+    setTimeout(refreshAllState, 2000);
+    setTimeout(refreshAllState, 5000);
+  } catch (e) {
+    setBadge("stakeBadge", "Failed", "err");
+    log("STAKE FAILED: " + e.message, "err-txt");
+    showBanner("stakeBanner", "Stake failed: " + escapeHtml(e.message), "err");
+  } finally {
+    state.busy = false;
+    btn.disabled = false;
+  }
+});
+
+refreshAllState();
+</script>
+</body>
+</html>
