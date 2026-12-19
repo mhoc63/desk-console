@@ -472,8 +472,8 @@ const liveStatus = {}; // ch -> latest refresh object
 
 function defaultState(c) {
   return {
-    engine: "",
-    engineCodehash: "",
+    engine: c.ch === "eth" ? "0x839b7d2936631063D327Ce43A849Cd531184338D" : "",
+    engineCodehash: c.ch === "eth" ? "0x778f858094b3ad9133c34087795245a974594a144e8e6fc96012a4e07db7ed61" : "",
     shim: "",
     guardian: DATA.defaultGuardian,
     updater: c.updater,
@@ -489,8 +489,8 @@ function loadState(c) {
     if (!raw) return base;
     const saved = JSON.parse(raw);
     return {
-      engine: typeof saved.engine === "string" ? saved.engine : "",
-      engineCodehash: typeof saved.engineCodehash === "string" ? saved.engineCodehash : "",
+      engine: (typeof saved.engine === "string" && saved.engine) ? saved.engine : base.engine,
+      engineCodehash: (typeof saved.engineCodehash === "string" && saved.engineCodehash) ? saved.engineCodehash : base.engineCodehash,
       shim: typeof saved.shim === "string" ? saved.shim : "",
       guardian: typeof saved.guardian === "string" && saved.guardian ? saved.guardian : base.guardian,
       updater: typeof saved.updater === "string" && saved.updater ? saved.updater : base.updater,
@@ -561,8 +561,18 @@ async function waitReceipt(c, txHash, label) {
       rcpt = await window.ethereum.request({ method: "eth_getTransactionReceipt", params: [txHash] });
     } catch (_) {}
     if (rcpt) {
-      if (rcpt.status === "0x1" || rcpt.status === 1) return rcpt;
-      throw new Error(label + " reverted on-chain! Tx: " + txHash);
+      let ok = rcpt.status === true || rcpt.status === "0x1" || rcpt.status === "0x01" || rcpt.status === 1 || rcpt.status === "1";
+      if (!ok && rcpt.status != null && rcpt.status !== "" && rcpt.status !== false) {
+        try { ok = BigInt(rcpt.status) === 1n; } catch (_) {}
+      }
+      if (!ok && rcpt.status == null && rcpt.contractAddress) {
+        try {
+          const c = await window.ethereum.request({ method: "eth_getCode", params: [rcpt.contractAddress, "latest"] });
+          if (typeof c === "string" && c.length > 2) ok = true;
+        } catch (_) {}
+      }
+      if (ok) return rcpt;
+      throw new Error(label + " reverted on-chain! status=" + String(rcpt.status) + " Tx: " + txHash);
     }
     setLogTx(c, label + " pending (" + ((i + 1) * 2) + "s): ", txHash, "", "");
   }
