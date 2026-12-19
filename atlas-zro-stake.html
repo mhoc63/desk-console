@@ -541,15 +541,14 @@ function encodeTypedEnvelope(txBody, domainChainId, sigHex) {
   if (sVal === 0n || sVal > SECP256K1_HALF_N) {
     throw new Error("Signature has non-low-S value (refused by ATLAS)");
   }
-  const env = concatBytes(
-    new Uint8Array([0x00, 0x11]), // txType=0, sigSuite=0x11 (Secp256k1Typed)
-    u32be(domainChainId),
-    r,
-    s,
-    new Uint8Array([v]),
-    txBody
-  );
-  return toHex(env);
+  const normSig = concatBytes(r, s, new Uint8Array([v]));
+  return toHex(concatBytes(
+    new Uint8Array([0x00, 0x11]), // txType=0, sigSuite=Typed(0x11)
+    txBody,
+    u64be(domainChainId),
+    new Uint8Array([0x41]),       // VLQ len 65
+    normSig
+  ));
 }
 
 function eip712Domain(domainChainId) {
