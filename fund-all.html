@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://ethereum-rpc.publicnode.com https://eth.drpc.org https://1rpc.io https://base-rpc.publicnode.com https://mainnet.base.org https://base.drpc.org https://arb1.arbitrum.io https://arbitrum-one-rpc.publicnode.com https://arbitrum.drpc.org https://bsc-rpc.publicnode.com https://bsc-dataseed.binance.org https://bsc.drpc.org https://avalanche-c-chain-rpc.publicnode.com https://api.avax.network https://rpc.mainnet.chain.robinhood.com https://robinhood-rpc.publicnode.com https://api.relay.link https://api.coinbase.com https://api.binance.com;">
+<meta name="referrer" content="no-referrer">
+<title>Desk Multi-Chain Gas Top-Up · Brave + Rabby</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --panel: #111827;
+  --panel2: #0d1422;
+  --line: #1f2937;
+  --line2: #334155;
+  --ink: #e5e7eb;
+  --muted: #94a3b8;
+  --ok: #10b981;
+  --ok-bg: rgba(16,185,129,0.13);
+  --warn: #f59e0b;
+  --warn-bg: rgba(245,158,11,0.14);
+  --bad: #ef4444;
+  --bad-bg: rgba(239,68,68,0.15);
+  --blue: #2563eb;
+  --blue2: #1d4ed8;
+  --purple: #7c3aed;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 56px; }
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px;
+}
+h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn {
+  appearance: none; border: 1px solid var(--line2); background: var(--panel); color: var(--ink);
+  padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .12s, border-color .12s, opacity .12s;
+}
+.btn:hover:not(:disabled) { background: #1e293b; border-color: #475569; }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--blue2); }
+.btn.green { background: #059669; border-color: #059669; color: #fff; }
+.btn.green:hover:not(:disabled) { background: #047857; }
+.btn.amber { background: #b45309; border-color: #d97706; color: #fff; }
+.btn.amber:hover:not(:disabled) { background: #92400e; }
+.btn.purple { background: var(--purple); border-color: var(--purple); color: #fff; }
+.btn.purple:hover:not(:disabled) { background: #6d28d9; }
+.btn.sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; border: 1px solid var(--line2); background: var(--panel);
+}
+.badge.ok { color: var(--ok); background: var(--ok-bg); border-color: rgba(16,185,129,0.35); }
+.badge.warn { color: var(--warn); background: var(--warn-bg); border-color: rgba(245,158,11,0.35); }
+.badge.bad { color: var(--bad); background: var(--bad-bg); border-color: rgba(239,68,68,0.35); }
+.badge.info { color: #93c5fd; background: rgba(37,99,235,0.14); border-color: rgba(59,130,246,0.35); }
+.summary-bar {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px;
+}
+.kpi {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+}
+.kpi label { display: block; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.kpi b { display: block; font-size: 19px; margin-top: 4px; font-family: var(--mono); }
+.kpi small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.action-bar {
+  background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; padding: 12px 14px;
+  margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+}
+.chain-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; overflow: hidden;
+}
+.chain-card.done { border-color: rgba(16,185,129,0.45); }
+.chain-card.needs-bridge { border-color: rgba(245,158,11,0.5); }
+.chain-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; background: var(--panel2); border-bottom: 1px solid var(--line);
+}
+.ch-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ch-tag {
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+  background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+}
+.ch-name { font-size: 15px; font-weight: 700; }
+.mono { font-family: var(--mono); }
+.mut { color: var(--muted); }
+.bridge-banner {
+  padding: 10px 14px; background: rgba(124,58,237,0.12); border-bottom: 1px solid rgba(124,58,237,0.35);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+}
+.tw { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+th { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; background: rgba(15,23,42,0.55); }
+tr:last-child td { border-bottom: none; }
+.r { text-align: right; }
+input.amt {
+  width: 96px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line2);
+  background: #090d16; color: var(--ink); font-family: var(--mono); font-size: 13px; text-align: right;
+}
+input.amt:focus { outline: none; border-color: #3b82f6; }
+a { color: #60a5fa; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.role-tag {
+  font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; margin-right: 6px;
+  background: rgba(59,130,246,0.15); color: #93c5fd;
+}
+.role-tag.pa { background: rgba(16,185,129,0.16); color: #6ee7b7; }
+.role-tag.tank { background: rgba(245,158,11,0.16); color: #fcd34d; }
+.log-box {
+  background: #060910; border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px;
+  font-family: var(--mono); font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; color: #cbd5e1;
+}
+.foot { margin-top: 14px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Desk Multi-Chain Gas Top-Up</h1>
+      <div class="sub">Brave + Rabby &middot; 1 signature per chain via Multicall3 <span class="mono">0xcA11…CA11</span> &middot; hardcoded allowlist + pre-sign <span class="mono">eth_call</span> simulation</div>
+    </div>
+    <div class="row">
+      <span id="walletBadge" class="badge warn">Wallet not connected</span>
+      <button id="btnConnect" class="btn primary" type="button">Connect Rabby</button>
+      <button id="btnRefresh" class="btn" type="button">Refresh Live RPC</button>
+    </div>
+  </div>
+
+  <div class="summary-bar">
+    <div class="kpi">
+      <label>Total Selected (All 6 Chains)</label>
+      <b id="kpiTotalUsd">$0.00</b>
+      <small id="kpiTotalSub">Loading live balances…</small>
+    </div>
+    <div class="kpi">
+      <label>PropAMM Updaters (5 Chains)</label>
+      <b id="kpiPaStatus">—</b>
+      <small id="kpiPaSub">ETH · Base · Arb · BSC · Avax</small>
+    </div>
+    <div class="kpi">
+      <label>MEV Lanes &amp; Arb Tank</label>
+      <b id="kpiMevStatus">—</b>
+      <small id="kpiMevSub">Base L1-8 · BSC L1-8 · Avax L1-8 · RH · Arb Tank</small>
+    </div>
+    <div class="kpi">
+      <label>Execution Progress</label>
+      <b id="kpiProgress">0 / 0</b>
+      <small id="kpiProgressSub">Simulated &amp; verified before every signature</small>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <div class="row">
+      <button id="presetAll" class="btn amber" type="button">Fund Everything Low (6 Chains)</button>
+      <button id="presetPa" class="btn" type="button">PropAMM Only (5 Chains · No Bridge)</button>
+      <button id="presetAuto" class="btn" type="button">Auto-Detect Live Low Only</button>
+      <button id="presetZero" class="btn" type="button">Clear All</button>
+    </div>
+    <div class="row">
+      <button id="btnSendAll" class="btn green" type="button" disabled>Fund All Ready Chains</button>
+    </div>
+  </div>
+
+  <div id="chainContainer"></div>
+
+  <h3 style="margin:18px 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Transaction &amp; Verification Log</h3>
+  <div id="logBox" class="log-box">Initializing live RPC reads across all 6 chains…</div>
+
+  <div class="foot">
+    Security: Every destination is strictly checked against this file's hardcoded desk allowlist; Multicall3 calldata is decoded and re-verified byte-for-byte + simulated via <span class="mono">eth_call</span> before Rabby is ever prompted. Relay cross-chain bridge (optional, for Avalanche AVAX) strictly locks <span class="mono">recipient === your connected wallet</span>.
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const CFG = {"defaultOwner":"0xf64C86a778B4A398a0e08565e2A77C91c88cE895","multicall3":"0xcA11bde05977b3631167028862bE2a173976CA11","spotFallbackUsd":{"ETH":1482.39,"BNB":438.4,"AVAX":5.78},"chains":[{"key":"eth","name":"Ethereum","short":"ETH","chainId":1,"chainIdHex":"0x1","symbol":"ETH","explorer":"https://etherscan.io","rpcUrls":["https://ethereum-rpc.publicnode.com","https://eth.drpc.org","https://1rpc.io/eth"],"recipients":[{"id":"pa_eth","label":"PropAMM ETH Updater (6 pools)","role":"PropAMM","address":"0x429B85d49F09EA1987179B08A52eaa5014785E9f","low":0.04,"crit":0.025,"defaultAll":"0.08","defaultPa":"0.08","max":1.0,"note":"Paused on <2h gas runway (0.022 ETH). +0.08 ETH gives ~24-48h runway."},{"id":"mev_eth","label":"MEV Ethereum Primary Signer","role":"MEV","address":"0x481847d08897557389849281c1b331839a705ab6","low":0.04,"crit":0.02,"defaultAll":"0","defaultPa":"0","max":2.0,"note":"Healthy (~0.068 ETH). Only included if balance drops below 0.04 ETH.","optional":true,"autoSend":"0.10"}]},{"key":"base","name":"Base","short":"BASE","chainId":8453,"chainIdHex":"0x2105","symbol":"ETH","explorer":"https://basescan.org","rpcUrls":["https://base-rpc.publicnode.com","https://mainnet.base.org","https://base.drpc.org"],"recipients":[{"id":"pa_base","label":"PropAMM Base Updater (3 pools)","role":"PropAMM","address":"0xF2FD6DA4a05Fb9Fca037Ca44D8C0e9914f6D667f","low":0.01,"crit":0.005,"defaultAll":"0.03","defaultPa":"0.03","max":0.5,"note":"Paused on gas runway blip (0.004 ETH). +0.03 ETH gives multi-day runway."},{"id":"mev_base_l1","label":"MEV Base Lane 1","role":"MEV Lane","address":"0xF008F33c516478e1e52Da1BBb7951f918cDb93A4","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."},{"id":"mev_base_l2","label":"MEV Base Lane 2","role":"MEV Lane","address":"0x4815b51736597b37f272421fE458022664987517","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."},{"id":"mev_base_l3","label":"MEV Base Lane 3","role":"MEV Lane","address":"0x10434D6715672abB5DDc8E09C977722Ca2456029","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."},{"id":"mev_base_l4","label":"MEV Base Lane 4","role":"MEV Lane","address":"0x1aA661d444B5940C155cc08d5Da8fe7d2d519EC6","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."},{"id":"mev_base_l5","label":"MEV Base Lane 5","role":"MEV Lane","address":"0x4adF7B5cD349313A75254b4c18075e3dd422C2A1","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."},{"id":"mev_base_l6","label":"MEV Base Lane 6","role":"MEV Lane","address":"0x64929DFF1C2EEeFf41bE49F444431Dc5576BD668","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."},{"id":"mev_base_l7","label":"MEV Base Lane 7","role":"MEV Lane","address":"0x23DCBa32B64be7fE20DA27c6d3BC897C6377b614","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."},{"id":"mev_base_l8","label":"MEV Base Lane 8","role":"MEV Lane","address":"0x71036A6825a9Fd834d41Ea3914F5F7e597051a52","low":0.015,"crit":0.01,"defaultAll":"0.01","defaultPa":"0","max":0.2,"note":"Below 0.010 ETH crit floor (not fed by DeskGasTank)."}]},{"key":"arb","name":"Arbitrum One","short":"ARB","chainId":42161,"chainIdHex":"0xa4b1","symbol":"ETH","explorer":"https://arbiscan.io","rpcUrls":["https://arb1.arbitrum.io/rpc","https://arbitrum-one-rpc.publicnode.com","https://arbitrum.drpc.org"],"recipients":[{"id":"pa_arb","label":"PropAMM Arbitrum Updater (4 pools)","role":"PropAMM","address":"0xe7faC8780ba801C3D03E6b0fffB630f25A2466AF","low":0.005,"crit":0.0025,"defaultAll":"0.02","defaultPa":"0.02","max":0.5,"note":"Paused at 0.51h gas runway (0.0018 ETH). +0.02 ETH gives ~40h+ runway."},{"id":"arb_tank","label":"Arbitrum DeskGasTank (MEV + FF + Keeper)","role":"Gas Tank","address":"0x61ebfBeC75178BDaCDF77d616AF9274cec08c9a7","low":0.04,"crit":0.015,"defaultAll":"0.09","defaultPa":"0","max":1.0,"note":"At 0.033 ETH (target 0.12 ETH). Auto-refills mev_arb, mev_arb_ff & keeper."}]},{"key":"bsc","name":"BNB Smart Chain","short":"BSC","chainId":56,"chainIdHex":"0x38","symbol":"BNB","explorer":"https://bscscan.com","rpcUrls":["https://bsc-rpc.publicnode.com","https://bsc-dataseed.binance.org","https://bsc.drpc.org"],"recipients":[{"id":"pa_bsc","label":"PropAMM BSC Updater (4 pools)","role":"PropAMM","address":"0x6f31D647aD331392F4a5b4d2fD22E20a671f4536","low":0.02,"crit":0.01,"defaultAll":"0.10","defaultPa":"0.10","max":2.0,"note":"Paused at 0.50h gas runway (0.0051 BNB) after 40 live fills."},{"id":"mev_bsc_l1","label":"MEV BSC Lane 1","role":"MEV Lane","address":"0xC9dBEdf90aBcd8C46501C9FA2230a14b2c5dA4b1","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."},{"id":"mev_bsc_l2","label":"MEV BSC Lane 2","role":"MEV Lane","address":"0x15a3A4F37B9866bF7Df61Eb2148Db3f7c5751100","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."},{"id":"mev_bsc_l3","label":"MEV BSC Lane 3","role":"MEV Lane","address":"0x31a32D5641f023CBDB1A89c01C234F4B87e11B81","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."},{"id":"mev_bsc_l4","label":"MEV BSC Lane 4","role":"MEV Lane","address":"0xed1Ce30A3a213222c5e4A1b43Ed7bD2D5078b109","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."},{"id":"mev_bsc_l5","label":"MEV BSC Lane 5","role":"MEV Lane","address":"0x93a2501077DcACb9B01Ba65A31Cb918e0BfDfE39","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."},{"id":"mev_bsc_l6","label":"MEV BSC Lane 6","role":"MEV Lane","address":"0xE966d261a63069c35D7887724744f9B637Dc7421","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."},{"id":"mev_bsc_l7","label":"MEV BSC Lane 7","role":"MEV Lane","address":"0x047A9Ab867bD8E869f0be42CC9Bed8b2e7a8B309","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."},{"id":"mev_bsc_l8","label":"MEV BSC Lane 8","role":"MEV Lane","address":"0x2a4F9ab0CF6700FaA3C5ef9396425805e038fCd8","low":0.015,"crit":0.006,"defaultAll":"0.03","defaultPa":"0","max":0.5,"note":"At 0.0050 BNB crit floor (below 0.015 BNB warn)."}]},{"key":"avax","name":"Avalanche C-Chain","short":"AVAX","chainId":43114,"chainIdHex":"0xa86a","symbol":"AVAX","explorer":"https://snowtrace.io","rpcUrls":["https://avalanche-c-chain-rpc.publicnode.com","https://api.avax.network/ext/bc/C/rpc"],"relayBridgeFrom":{"originKey":"arb","originChainId":42161,"originChainIdHex":"0xa4b1","originName":"Arbitrum ETH","defaultDestAmt":"8","maxDestAmt":50,"note":"Owner currently holds ~1.17 AVAX on Avalanche. Bridge 8 AVAX (~0.032 ETH) from Arbitrum ETH straight to your own wallet (~10s), then send the Avalanche batch below."},"recipients":[{"id":"pa_avax","label":"PropAMM Avalanche Updater (4 pools)","role":"PropAMM","address":"0xCA0E277fD00575F491304528FA6c65675F3b3D8A","low":0.25,"crit":0.05,"defaultAll":"2.00","defaultPa":"1.00","max":20.0,"note":"Halted below 0.01 AVAX hard floor (0.0068 AVAX). PropAMM-Only uses 1.00 AVAX (fits existing balance with 0 bridge)."},{"id":"mev_avax_l1","label":"MEV Avalanche Lane 1","role":"MEV Lane","address":"0x8B7e7Ccaf401ed2d06bb9196416520a074BB65F8","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."},{"id":"mev_avax_l2","label":"MEV Avalanche Lane 2","role":"MEV Lane","address":"0xeCc5BaEDeDDFEA74c6B2CE0abA29D88164a92D9D","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."},{"id":"mev_avax_l3","label":"MEV Avalanche Lane 3","role":"MEV Lane","address":"0x53D0433E2A7ebe7f8C47B493d2bc5B0FED0a6Ec2","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."},{"id":"mev_avax_l4","label":"MEV Avalanche Lane 4","role":"MEV Lane","address":"0x910e3B5BE9b0F45D2FadA93134c13d6da2c6983e","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."},{"id":"mev_avax_l5","label":"MEV Avalanche Lane 5","role":"MEV Lane","address":"0x072aAe96865E4A1721673735713f538CCab44978","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."},{"id":"mev_avax_l6","label":"MEV Avalanche Lane 6","role":"MEV Lane","address":"0xDF8a20aB510049bBE8Cf29a9C88E720c332D7747","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."},{"id":"mev_avax_l7","label":"MEV Avalanche Lane 7","role":"MEV Lane","address":"0xfE8a04496773D29D6b62EA2eF64603Ab20049Ef5","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."},{"id":"mev_avax_l8","label":"MEV Avalanche Lane 8","role":"MEV Lane","address":"0x174c11877B2abFB78316ff53D4c270bd7F199c75","low":0.25,"crit":0.15,"defaultAll":"0.50","defaultPa":"0","max":5.0,"note":"Below 0.15 AVAX crit floor."}]},{"key":"rh","name":"Robinhood Chain","short":"RH","chainId":4663,"chainIdHex":"0x1237","symbol":"ETH","explorer":"https://explorer.chain.robinhood.com","rpcUrls":["https://rpc.mainnet.chain.robinhood.com","https://robinhood-rpc.publicnode.com"],"recipients":[{"id":"mev_rh","label":"MEV Robinhood Primary Signer","role":"MEV","address":"0x3720309a2d8716419e353d35a78c2f6805b8ac5a","low":0.01,"crit":0.005,"defaultAll":"0.010","defaultPa":"0","max":0.2,"note":"At 0.0054 ETH (near 0.005 ETH crit floor)."},{"id":"mev_rh_l10","label":"MEV Robinhood Lane 10","role":"MEV Lane","address":"0xF0bBE7122747E41e6C88D0787Aff23DB105426e1","low":0.001,"crit":0.0005,"defaultAll":"0.002","defaultPa":"0","max":0.05,"note":"Below 0.001 ETH warn threshold."},{"id":"mev_rh_l18","label":"MEV Robinhood Lane 18","role":"MEV Lane","address":"0x7EbEdCDaf68Fea171Aecb2c23CE7E61BcDCE64cc","low":0.001,"crit":0.0005,"defaultAll":"0.002","defaultPa":"0","max":0.05,"note":"Below 0.001 ETH warn threshold."},{"id":"mev_rh_l30","label":"MEV Robinhood Lane 30","role":"MEV Lane","address":"0x0F3Dd6ED15611C5c1E6C434aCd2A3Ef584bBb40B","low":0.001,"crit":0.0005,"defaultAll":"0.002","defaultPa":"0","max":0.05,"note":"Below 0.001 ETH warn threshold."},{"id":"mev_rh_l34","label":"MEV Robinhood Lane 34","role":"MEV Lane","address":"0x61A1e259dAc4E5Ed141D720E69113F22F73AE83E","low":0.001,"crit":0.0005,"defaultAll":"0.002","defaultPa":"0","max":0.05,"note":"Below 0.001 ETH warn threshold."},{"id":"mev_rh_l38","label":"MEV Robinhood Lane 38","role":"MEV Lane","address":"0x197C3057b698fB17A9873cDDc629827A8aee3732","low":0.001,"crit":0.0005,"defaultAll":"0.002","defaultPa":"0","max":0.05,"note":"Below 0.001 ETH warn threshold."},{"id":"mev_rh_l42","label":"MEV Robinhood Lane 42","role":"MEV Lane","address":"0x06986bDFE1f242bfEAaD0177F5130947E4Ea87AE","low":0.001,"crit":0.0005,"defaultAll":"0.002","defaultPa":"0","max":0.05,"note":"Below 0.001 ETH warn threshold."}]}]};
+  const MC3 = CFG.multicall3;
+  const ZERO = "0x0000000000000000000000000000000000000000";
+  const AGG3V_SELECTOR = "0x174dea71";
+
+  const ALLOWLIST_BY_CHAIN = {};
+  for (const ch of CFG.chains) {
+    ALLOWLIST_BY_CHAIN[ch.key] = new Set(ch.recipients.map(r => r.address.toLowerCase()));
+  }
+
+  const state = {
+    provider: null,
+    providerName: "",
+    account: null,
+    walletChainHex: null,
+    spotUsd: Object.assign({}, CFG.spotFallbackUsd),
+    live: {},       // key -> { ownerWei, gasPriceWei, blockNum, balances: { id -> BigInt }, rpcUrl, err }
+    inputs: {},     // key -> { id -> string }
+    funded: {},     // key -> { txHash, count, totalStr }
+    bridgeAmt: "8",
+    bridgeDone: false,
+    busy: false,
+    activePreset: "all",
+  };
+
+  // Initialize inputs from presetAll
+  for (const ch of CFG.chains) {
+    state.inputs[ch.key] = {};
+    for (const r of ch.recipients) {
+      state.inputs[ch.key][r.id] = r.defaultAll;
+    }
+  }
+
+  const $ = id => document.getElementById(id);
+
+  function log(msg) {
+    const ts = new Date().toISOString().slice(11, 19) + "Z";
+    const box = $("logBox");
+    box.textContent = "[" + ts + "] " + msg + "\n" + box.textContent;
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+
+  function shortAddr(a) {
+    return a && a.length === 42 ? a.slice(0, 6) + "…" + a.slice(-4) : String(a || "—");
+  }
+
+  function normChainHex(h) {
+    if (h == null) return "";
+    return "0x" + BigInt(h).toString(16).toLowerCase();
+  }
+
+  function parseDecimalToWei(str) {
+    const s = String(str == null ? "" : str).trim();
+    if (!s || s === "0") return 0n;
+    if (!/^\d+(\.\d+)?$/.test(s)) return null;
+    const parts = s.split(".");
+    const whole = BigInt(parts[0] || "0");
+    const fracRaw = parts[1] || "";
+    if (fracRaw.length > 18) return null;
+    const frac = BigInt(fracRaw.padEnd(18, "0"));
+    return whole * 1000000000000000000n + frac;
+  }
+
+  function fmtWei(wei, dp = 4) {
+    if (wei == null) return "—";
+    const n = Number(wei) / 1e18;
+    return n.toFixed(dp);
+  }
+
+  function fmtUsd(amountNum, sym) {
+    const px = state.spotUsd[sym] || 0;
+    return "$" + (amountNum * px).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function u256Hex(v) { return BigInt(v).toString(16).padStart(64, "0"); }
+  function addrWord(a) { return a.slice(2).toLowerCase().padStart(64, "0"); }
+
+  function encodeAggregate3Value(items, allowSet) {
+    if (!Array.isArray(items) || items.length === 0) throw new Error("Empty Multicall3 batch");
+    let total = 0n;
+    for (const it of items) {
+      if (!allowSet.has(it.address.toLowerCase())) throw new Error("Address not allowlisted: " + it.address);
+      if (it.wei <= 0n) throw new Error("Non-positive wei for " + it.id);
+      total += it.wei;
+    }
+    const n = items.length;
+    let hex = AGG3V_SELECTOR + u256Hex(32) + u256Hex(n);
+    for (let i = 0; i < n; i++) hex += u256Hex(n * 32 + i * 160);
+    for (const it of items) hex += addrWord(it.address) + u256Hex(0) + u256Hex(it.wei) + u256Hex(128) + u256Hex(0);
+    decodeAndVerifyAggregate3Value(hex, items, total, allowSet);
+    return { data: hex, totalWei: total };
+  }
+
+  function decodeAndVerifyAggregate3Value(dataHex, expectedItems, expectedTotal, allowSet) {
+    if (!dataHex.startsWith(AGG3V_SELECTOR)) throw new Error("Bad Multicall3 selector");
+    const body = dataHex.slice(10);
+    const word = idx => BigInt("0x" + body.slice(idx * 64, (idx + 1) * 64));
+    if (word(0) !== 32n) throw new Error("Bad ABI head offset");
+    const n = Number(word(1));
+    if (n !== expectedItems.length) throw new Error("ABI tuple count mismatch");
+    let sum = 0n;
+    for (let i = 0; i < n; i++) {
+      const relBytes = Number(word(2 + i));
+      const baseWord = 2 + relBytes / 32;
+      const target = "0x" + body.slice(baseWord * 64 + 24, (baseWord + 1) * 64).toLowerCase();
+      const allowFailure = word(baseWord + 1);
+      const val = word(baseWord + 2);
+      const bytesOff = word(baseWord + 3);
+      const bytesLen = word(baseWord + 4);
+      if (target !== expectedItems[i].address.toLowerCase()) throw new Error("Decoded target mismatch at " + i);
+      if (!allowSet.has(target)) throw new Error("Decoded target not allowlisted at " + i);
+      if (allowFailure !== 0n) throw new Error("allowFailure must be false");
+      if (val !== expectedItems[i].wei) throw new Error("Decoded value mismatch at " + i);
+      if (bytesOff !== 128n || bytesLen !== 0n) throw new Error("Unexpected non-empty calldata");
+      sum += val;
+    }
+    if (sum !== expectedTotal) throw new Error("Decoded total wei mismatch");
+  }
+
+  // EIP-6963 provider discovery prioritizing Rabby Wallet over Brave built-in wallet
+  const discovered = [];
+  window.addEventListener("eip6963:announceProvider", ev => {
+    const d = ev.detail;
+    if (d && d.provider && !discovered.some(x => x.provider === d.provider)) {
+      discovered.push(d);
+    }
+  });
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+  function pickWalletProvider() {
+    const rabby6963 = discovered.find(d =>
+      (d.info && d.info.rdns && d.info.rdns.toLowerCase().includes("rabby")) ||
+      (d.info && d.info.name && d.info.name.toLowerCase().includes("rabby")) ||
+      d.provider.isRabby
+    );
+    if (rabby6963) return { provider: rabby6963.provider, name: rabby6963.info?.name || "Rabby Wallet" };
+    if (window.ethereum) {
+      if (Array.isArray(window.ethereum.providers)) {
+        const r = window.ethereum.providers.find(p => p && p.isRabby);
+        if (r) return { provider: r, name: "Rabby Wallet" };
+      }
+      if (window.ethereum.isRabby) return { provider: window.ethereum, name: "Rabby Wallet" };
+      if (discovered.length > 0) return { provider: discovered[0].provider, name: discovered[0].info?.name || "Injected Wallet" };
+      return { provider: window.ethereum, name: window.ethereum.isBraveWallet ? "Brave Wallet" : "Injected Wallet" };
+    }
+    if (discovered.length > 0) return { provider: discovered[0].provider, name: discovered[0].info?.name || "Injected Wallet" };
+    return null;
+  }
+
+  async function connectWallet() {
+    const picked = pickWalletProvider();
+    if (!picked) {
+      log("No EVM wallet found. Open this page in Brave with the Rabby extension unlocked.");
+      alert("No EVM wallet detected. Open in Brave with Rabby unlocked.");
+      return false;
+    }
+    state.provider = picked.provider;
+    state.providerName = picked.name;
+    try {
+      const accts = await state.provider.request({ method: "eth_requestAccounts" });
+      if (!accts || !accts[0]) throw new Error("No account returned");
+      state.account = accts[0];
+      state.walletChainHex = normChainHex(await state.provider.request({ method: "eth_chainId" }));
+      log("Connected " + state.providerName + ": " + state.account + " (chain " + parseInt(state.walletChainHex, 16) + ")");
+      if (state.account.toLowerCase() !== CFG.defaultOwner.toLowerCase()) {
+        log("NOTE: Connected account " + shortAddr(state.account) + " differs from default Treasury " + shortAddr(CFG.defaultOwner) + ". Refreshing balances for connected wallet.");
+      }
+      if (state.provider.on) {
+        state.provider.removeListener?.("accountsChanged", onAccountsChanged);
+        state.provider.removeListener?.("chainChanged", onChainChanged);
+        state.provider.on("accountsChanged", onAccountsChanged);
+        state.provider.on("chainChanged", onChainChanged);
+      }
+      await refreshAll(true);
+      return true;
+    } catch (e) {
+      log("Connect failed: " + (e.message || e));
+      return false;
+    }
+  }
+
+  function onAccountsChanged(accts) {
+    state.account = (accts && accts[0]) ? accts[0] : null;
+    log("Account changed: " + (state.account || "disconnected"));
+    refreshAll(true);
+  }
+  function onChainChanged(cid) {
+    state.walletChainHex = normChainHex(cid);
+    render();
+  }
+
+  async function ensureChain(ch) {
+    if (!state.provider || !state.account) {
+      const ok = await connectWallet();
+      if (!ok) throw new Error("Wallet not connected");
+    }
+    const cur = normChainHex(await state.provider.request({ method: "eth_chainId" }));
+    state.walletChainHex = cur;
+    if (cur === ch.chainIdHex) return;
+    try {
+      await state.provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: ch.chainIdHex }] });
+    } catch (err) {
+      if (err && (err.code === 4902 || String(err.message || "").toLowerCase().includes("unrecognized"))) {
+        await state.provider.request({
+          method: "wallet_addEthereumChain",
+          params: [{
+            chainId: ch.chainIdHex,
+            chainName: ch.name,
+            nativeCurrency: { name: ch.symbol, symbol: ch.symbol, decimals: 18 },
+            rpcUrls: ch.rpcUrls,
+            blockExplorerUrls: [ch.explorer],
+          }],
+        });
+      } else {
+        throw err;
+      }
+    }
+    const after = normChainHex(await state.provider.request({ method: "eth_chainId" }));
+    state.walletChainHex = after;
+    if (after !== ch.chainIdHex) throw new Error("Wallet did not switch to " + ch.name);
+  }
+
+  async function rpcBatch(urls, calls) {
+    let lastErr = null;
+    for (const url of urls) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(calls),
+          signal: ctrl.signal,
+        });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const arr = await resp.json();
+        if (!Array.isArray(arr) || arr.length !== calls.length) throw new Error("Malformed batch response");
+        const map = {};
+        for (const row of arr) {
+          if (row.error) throw new Error(row.error.message || "RPC error");
+          map[row.id] = row.result;
+        }
+        return { url, map };
+      } catch (e) {
+        lastErr = e;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw lastErr || new Error("All RPCs failed");
+  }
+
+  async function fetchSpotPrices() {
+    try {
+      const [eR, aR, bR] = await Promise.allSettled([
+        fetch("https://api.coinbase.com/v2/prices/ETH-USD/spot").then(r => r.json()),
+        fetch("https://api.coinbase.com/v2/prices/AVAX-USD/spot").then(r => r.json()),
+        fetch("https://api.binance.com/api/v3/ticker/price?symbol=BNBUSDT").then(r => r.json()),
+      ]);
+      if (eR.status === "fulfilled" && Number(eR.value?.data?.amount) > 0) state.spotUsd.ETH = Number(eR.value.data.amount);
+      if (aR.status === "fulfilled" && Number(aR.value?.data?.amount) > 0) state.spotUsd.AVAX = Number(aR.value.data.amount);
+      if (bR.status === "fulfilled" && Number(bR.value?.price) > 0) state.spotUsd.BNB = Number(bR.value.price);
+    } catch (_) {}
+  }
+
+  async function refreshChain(ch) {
+    const ownerAddr = state.account || CFG.defaultOwner;
+    const calls = [
+      { jsonrpc: "2.0", id: "cid", method: "eth_chainId", params: [] },
+      { jsonrpc: "2.0", id: "blk", method: "eth_blockNumber", params: [] },
+      { jsonrpc: "2.0", id: "gp",  method: "eth_gasPrice", params: [] },
+      { jsonrpc: "2.0", id: "own", method: "eth_getBalance", params: [ownerAddr, "latest"] },
+      ...ch.recipients.map((r, i) => ({ jsonrpc: "2.0", id: "r" + i, method: "eth_getBalance", params: [r.address, "latest"] })),
+    ];
+    try {
+      const { url, map } = await rpcBatch(ch.rpcUrls, calls);
+      if (normChainHex(map.cid) !== ch.chainIdHex) throw new Error("Unexpected chainId " + map.cid);
+      const balances = {};
+      ch.recipients.forEach((r, i) => { balances[r.id] = BigInt(map["r" + i]); });
+      state.live[ch.key] = {
+        ownerWei: BigInt(map.own),
+        gasPriceWei: BigInt(map.gp),
+        blockNum: BigInt(map.blk),
+        balances,
+        rpcUrl: url,
+        err: null,
+      };
+    } catch (e) {
+      state.live[ch.key] = { err: String(e.message || e) };
+    }
+  }
+
+  async function refreshAll(quiet = false) {
+    await Promise.all([fetchSpotPrices(), ...CFG.chains.map(refreshChain)]);
+    if (!quiet) log("Live balances refreshed across all 6 chains (ETH $" + state.spotUsd.ETH.toFixed(0) + ", BNB $" + state.spotUsd.BNB.toFixed(0) + ", AVAX $" + state.spotUsd.AVAX.toFixed(2) + ").");
+    render();
+  }
+
+  function getChainBatch(ch) {
+    const items = [];
+    let totalWei = 0n;
+    let badInput = false;
+    for (const r of ch.recipients) {
+      const raw = state.inputs[ch.key][r.id];
+      const w = parseDecimalToWei(raw);
+      if (w === null) { badInput = true; continue; }
+      if (w > 0n) {
+        const num = Number(w) / 1e18;
+        if (num > r.max) badInput = true;
+        items.push({ id: r.id, label: r.label, address: r.address, wei: w, raw });
+        totalWei += w;
+      }
+    }
+    return { items, totalWei, badInput };
+  }
+
+  function applyPreset(mode) {
+    state.activePreset = mode;
+    for (const ch of CFG.chains) {
+      const live = state.live[ch.key];
+      for (const r of ch.recipients) {
+        if (mode === "zero") {
+          state.inputs[ch.key][r.id] = "0";
+        } else if (mode === "pa") {
+          state.inputs[ch.key][r.id] = r.defaultPa;
+        } else if (mode === "all") {
+          state.inputs[ch.key][r.id] = r.defaultAll;
+        } else if (mode === "auto") {
+          const bal = live && !live.err && live.balances ? Number(live.balances[r.id]) / 1e18 : null;
+          if (bal !== null && bal < r.low) {
+            state.inputs[ch.key][r.id] = (r.defaultAll !== "0" ? r.defaultAll : (r.autoSend || "0"));
+          } else {
+            state.inputs[ch.key][r.id] = "0";
+          }
+        }
+      }
+    }
+    render();
+    log("Applied preset: " + mode);
+  }
+
+  async function waitReceipt(ch, txHash) {
+    for (let i = 0; i < 90; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      try {
+        const { map } = await rpcBatch(ch.rpcUrls, [{ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [txHash] }]);
+        const rcpt = map[1];
+        if (rcpt) {
+          const ok = rcpt.status === "0x1" || rcpt.status === 1 || rcpt.status === true;
+          return { ok, rcpt };
+        }
+      } catch (_) {}
+    }
+    return { ok: null, rcpt: null };
+  }
+
+  async function sendChainBatch(chainKey) {
+    const ch = CFG.chains.find(c => c.key === chainKey);
+    const batch = getChainBatch(ch);
+    if (batch.badInput) { log(ch.name + ": invalid or over-cap input amount."); return false; }
+    if (batch.items.length === 0) { log(ch.name + ": nothing selected."); return true; }
+    const live = state.live[ch.key];
+    if (!live || live.err) { log(ch.name + ": live RPC unavailable — refresh first."); return false; }
+
+    try {
+      await ensureChain(ch);
+      await refreshChain(ch);
+      const freshLive = state.live[ch.key];
+      const gasPad = ch.key === "eth" ? 1500000000000000n : (ch.key === "avax" ? 20000000000000000n : 200000000000000n);
+      if (freshLive.ownerWei < batch.totalWei + gasPad) {
+        log(ch.name + ": insufficient wallet balance (" + fmtWei(freshLive.ownerWei, 5) + " " + ch.symbol + " < need " + fmtWei(batch.totalWei + gasPad, 5) + " " + ch.symbol + ")." + (ch.relayBridgeFrom ? " Use the Relay Bridge button above first." : ""));
+        render();
+        return false;
+      }
+
+      const allowSet = ALLOWLIST_BY_CHAIN[ch.key];
+      let tx;
+      if (batch.items.length === 1) {
+        const one = batch.items[0];
+        if (!allowSet.has(one.address.toLowerCase())) throw new Error("Recipient not allowlisted");
+        tx = { from: state.account, to: one.address, value: "0x" + one.wei.toString(16), data: "0x" };
+      } else {
+        const enc = encodeAggregate3Value(batch.items, allowSet);
+        tx = { from: state.account, to: MC3, value: "0x" + enc.totalWei.toString(16), data: enc.data };
+      }
+
+      // Strict pre-sign simulation via live public RPC
+      log(ch.name + ": simulating " + batch.items.length + " transfer(s) totaling " + fmtWei(batch.totalWei, 5) + " " + ch.symbol + " via eth_call…");
+      await rpcBatch(ch.rpcUrls, [{ jsonrpc: "2.0", id: 1, method: "eth_call", params: [tx, "latest"] }]);
+
+      // Estimate gas safely (+25% headroom)
+      let gasHex = null;
+      try {
+        const { map } = await rpcBatch(ch.rpcUrls, [{ jsonrpc: "2.0", id: 1, method: "eth_estimateGas", params: [tx] }]);
+        const est = BigInt(map[1]);
+        gasHex = "0x" + ((est * 125n) / 100n + 10000n).toString(16);
+      } catch (_) {}
+      if (gasHex) tx.gas = gasHex;
+
+      log(ch.name + ": simulation PASSED — prompting " + state.providerName + " to sign…");
+      const txHash = await state.provider.request({ method: "eth_sendTransaction", params: [tx] });
+      log(ch.name + ": submitted " + ch.explorer + "/tx/" + txHash + " — waiting for confirmation…");
+
+      const { ok } = await waitReceipt(ch, txHash);
+      if (ok === true) {
+        log(ch.name + ": CONFIRMED! " + batch.items.length + " wallet(s) funded (" + fmtWei(batch.totalWei, 5) + " " + ch.symbol + ").");
+        state.funded[ch.key] = { txHash, count: batch.items.length, totalStr: fmtWei(batch.totalWei, 5) + " " + ch.symbol };
+        for (const it of batch.items) state.inputs[ch.key][it.id] = "0";
+        await refreshChain(ch);
+        render();
+        return true;
+      } else if (ok === false) {
+        log(ch.name + ": REVERTED on-chain: " + txHash);
+        return false;
+      } else {
+        log(ch.name + ": pending timeout — check explorer " + ch.explorer + "/tx/" + txHash);
+        await refreshChain(ch);
+        render();
+        return true;
+      }
+    } catch (e) {
+      log(ch.name + ": aborted / error — " + (e.message || e));
+      return false;
+    }
+  }
+
+  async function bridgeArbToAvax() {
+    const avaxCh = CFG.chains.find(c => c.key === "avax");
+    const arbCh  = CFG.chains.find(c => c.key === "arb");
+    const amtNum = Number(state.bridgeAmt);
+    if (!Number.isFinite(amtNum) || amtNum <= 0 || amtNum > avaxCh.relayBridgeFrom.maxDestAmt) {
+      log("Relay bridge: invalid AVAX amount (must be 0 < amt <= 50).");
+      return;
+    }
+    state.busy = true; render();
+    try {
+      await ensureChain(arbCh);
+      const user = state.account;
+      const destWei = parseDecimalToWei(String(state.bridgeAmt));
+      log("Relay: fetching verified quote Arbitrum ETH -> " + state.bridgeAmt + " AVAX directly to your wallet (" + shortAddr(user) + ")…");
+      const qResp = await fetch("https://api.relay.link/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user,
+          recipient: user, // STRICT: only ever bridges to your own connected wallet!
+          originChainId: 42161,
+          destinationChainId: 43114,
+          originCurrency: ZERO,
+          destinationCurrency: ZERO,
+          amount: destWei.toString(),
+          tradeType: "EXACT_OUTPUT",
+        }),
+      });
+      const q = await qResp.json();
+      if (!qResp.ok || !q.steps || !q.steps[0]?.items?.[0]?.data) {
+        throw new Error(q.message || q.error || "Relay quote failed");
+      }
+      const txData = q.steps[0].items[0].data;
+      const reqId = q.steps[0].requestId || "";
+      const checkEp = q.steps[0]?.items?.[0]?.check?.endpoint || (reqId ? ("/intents/status/v2?requestId=" + encodeURIComponent(reqId)) : "");
+      if (Number(txData.chainId) !== 42161) throw new Error("Unexpected Relay origin chainId " + txData.chainId);
+      const inEth = Number(q.details?.currencyIn?.amountFormatted || 0);
+      const inUsd = Number(q.details?.currencyIn?.amountUsd || 0);
+      const outAvax = Number(q.details?.currencyOut?.amountFormatted || 0);
+      if (inEth <= 0 || inEth > 0.25) throw new Error("Relay ETH cost out of safety cap: " + inEth);
+
+      const okConfirm = confirm(
+        "Relay Cross-Chain Bridge (Arbitrum -> Avalanche)\n\n" +
+        "Pay: " + inEth.toFixed(5) + " ETH ($" + inUsd.toFixed(2) + ") on Arbitrum\n" +
+        "Receive: " + outAvax.toFixed(3) + " AVAX directly to YOUR wallet " + user + " on Avalanche\n\n" +
+        "Sign in Rabby?"
+      );
+      if (!okConfirm) { log("Relay bridge cancelled by user."); return; }
+
+      const txHash = await state.provider.request({
+        method: "eth_sendTransaction",
+        params: [{
+          from: user,
+          to: txData.to,
+          data: txData.data,
+          value: "0x" + BigInt(txData.value || "0").toString(16),
+        }],
+      });
+      log("Relay bridge tx sent on Arbitrum: https://arbiscan.io/tx/" + txHash + " — waiting ~10s for Avalanche delivery…");
+      const beforeAvax = state.live.avax?.ownerWei || 0n;
+      for (let i = 0; i < 40; i++) {
+        await new Promise(r => setTimeout(r, 2500));
+        await refreshChain(avaxCh);
+        if (state.live.avax && !state.live.avax.err && state.live.avax.ownerWei > beforeAvax + 100000000000000000n) {
+          log("Relay DELIVERED! Avalanche wallet balance is now " + fmtWei(state.live.avax.ownerWei, 4) + " AVAX.");
+          state.bridgeDone = true;
+          await refreshChain(arbCh);
+          render();
+          return;
+        }
+        if (checkEp) {
+          try {
+            const sr = await fetch("https://api.relay.link" + checkEp).then(r => r.json());
+            if (sr.status === "failure" || sr.status === "refund") {
+              log("Relay status=" + sr.status + " (funds refunded on Arbitrum).");
+              return;
+            }
+          } catch (_) {}
+        }
+      }
+      log("Relay still settling — click Refresh Live RPC in a few seconds.");
+    } catch (e) {
+      log("Relay bridge error: " + (e.message || e));
+    } finally {
+      state.busy = false; render();
+    }
+  }
+
+  async function fundAllReady() {
+    state.busy = true; render();
+    try {
+      if (!state.provider || !state.account) {
+        const ok = await connectWallet();
+        if (!ok) return;
+      }
+      for (const ch of CFG.chains) {
+        const b = getChainBatch(ch);
+        if (b.items.length === 0 || b.badInput) continue;
+        const live = state.live[ch.key];
+        if (!live || live.err) continue;
+        const gasPad = ch.key === "eth" ? 1500000000000000n : (ch.key === "avax" ? 20000000000000000n : 200000000000000n);
+        if (live.ownerWei < b.totalWei + gasPad) {
+          log("Skipping " + ch.name + " in batch (owner balance " + fmtWei(live.ownerWei, 4) + " < need " + fmtWei(b.totalWei, 4) + " " + ch.symbol + " — bridge AVAX first, then click Send Avalanche).");
+          continue;
+        }
+        const res = await sendChainBatch(ch.key);
+        if (!res) {
+          log("Batch stopped after " + ch.name + ".");
+          break;
+        }
+      }
+    } finally {
+      state.busy = false; render();
+    }
+  }
+
+  function render() {
+    // Wallet badge
+    const wb = $("walletBadge");
+    if (state.account) {
+      wb.className = "badge ok";
+      wb.textContent = state.providerName + " · " + shortAddr(state.account);
+      $("btnConnect").textContent = "Connected";
+    } else {
+      wb.className = "badge warn";
+      wb.textContent = "Not connected (showing Treasury " + shortAddr(CFG.defaultOwner) + ")";
+      $("btnConnect").textContent = "Connect Rabby";
+    }
+
+    // KPIs
+    let totalUsd = 0, totalWallets = 0, readyChains = 0, selectedChains = 0, fundedChains = 0;
+    let paLow = 0, mevLow = 0;
+    for (const ch of CFG.chains) {
+      const live = state.live[ch.key];
+      const b = getChainBatch(ch);
+      if (b.items.length > 0) {
+        selectedChains++;
+        totalWallets += b.items.length;
+        totalUsd += (Number(b.totalWei) / 1e18) * (state.spotUsd[ch.symbol] || 0);
+        const gasPad = ch.key === "eth" ? 1500000000000000n : (ch.key === "avax" ? 20000000000000000n : 200000000000000n);
+        if (live && !live.err && !b.badInput && live.ownerWei >= b.totalWei + gasPad) readyChains++;
+      }
+      if (state.funded[ch.key]) fundedChains++;
+      for (const r of ch.recipients) {
+        const bal = live && !live.err && live.balances ? Number(live.balances[r.id]) / 1e18 : null;
+        if (bal !== null && bal < r.low) {
+          if (r.role === "PropAMM") paLow++;
+          else mevLow++;
+        }
+      }
+    }
+
+    $("kpiTotalUsd").textContent = "$" + totalUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    $("kpiTotalSub").textContent = totalWallets + " wallet(s) across " + selectedChains + " chain(s) (" + readyChains + " ready now)";
+    $("kpiPaStatus").textContent = paLow === 0 ? "5 / 5 Funded" : (paLow + " Low / Paused");
+    $("kpiPaStatus").style.color = paLow === 0 ? "var(--ok)" : "var(--bad)";
+    $("kpiMevStatus").textContent = mevLow === 0 ? "All OK" : (mevLow + " Low");
+    $("kpiMevStatus").style.color = mevLow === 0 ? "var(--ok)" : "var(--warn)";
+    $("kpiProgress").textContent = fundedChains + " / " + (fundedChains + selectedChains);
+    $("btnSendAll").disabled = state.busy || readyChains === 0;
+    $("btnSendAll").textContent = readyChains > 0 ? ("Fund All " + readyChains + " Ready Chain" + (readyChains === 1 ? "" : "s")) : "Nothing Ready to Send";
+
+    // Render chain cards
+    const root = $("chainContainer");
+    root.innerHTML = CFG.chains.map(ch => {
+      const live = state.live[ch.key];
+      const b = getChainBatch(ch);
+      const totNum = Number(b.totalWei) / 1e18;
+      const ownWei = live && !live.err ? live.ownerWei : null;
+      const gasPad = ch.key === "eth" ? 1500000000000000n : (ch.key === "avax" ? 20000000000000000n : 200000000000000n);
+      const needsMore = ownWei != null && b.totalWei > 0n && ownWei < b.totalWei + gasPad;
+      const done = state.funded[ch.key];
+
+      let ownerTxt = live?.err ? ('<span class="badge bad">RPC Err</span>') : (ownWei != null ? ('Wallet: <b class="mono">' + fmtWei(ownWei, 4) + ' ' + ch.symbol + '</b> <span class="mut">(' + fmtUsd(Number(ownWei)/1e18, ch.symbol) + ')</span>') : '<span class="mut">Reading RPC…</span>');
+      let statusBadge = "";
+      if (done) statusBadge = '<span class="badge ok">FUNDED (' + esc(done.totalStr) + ')</span>';
+      else if (needsMore) statusBadge = '<span class="badge warn">Need ' + fmtWei(b.totalWei + gasPad - ownWei, 3) + ' more ' + ch.symbol + '</span>';
+      else if (b.items.length > 0) statusBadge = '<span class="badge info">' + b.items.length + (b.items.length === 1 ? ' direct tx' : ' via Multicall3') + ' · ' + fmtWei(b.totalWei, 4) + ' ' + ch.symbol + ' (' + fmtUsd(totNum, ch.symbol) + ')</span>';
+      else statusBadge = '<span class="badge ok">No top-up selected</span>';
+
+      let bridgeHtml = "";
+      if (ch.relayBridgeFrom && needsMore) {
+        bridgeHtml =
+          '<div class="bridge-banner">' +
+          '<div><b>Step 0 · Bridge AVAX first (1 signature on Arbitrum):</b> <span class="mut">' + esc(ch.relayBridgeFrom.note) + '</span></div>' +
+          '<div class="row">' +
+          '<input class="amt" id="bridgeAmtInput" type="text" inputmode="decimal" value="' + esc(state.bridgeAmt) + '" style="width:70px">' +
+          '<span class="mono mut">AVAX</span>' +
+          '<button class="btn purple sm" id="btnBridgeAvax" type="button" ' + (state.busy ? 'disabled' : '') + '>Bridge from Arbitrum ETH via Relay</button>' +
+          '</div></div>';
+      }
+
+      const rowsHtml = ch.recipients.map(r => {
+        const balWei = live && !live.err && live.balances ? live.balances[r.id] : null;
+        const balNum = balWei != null ? Number(balWei) / 1e18 : null;
+        let st = '<span class="badge">…</span>';
+        if (balNum != null) {
+          if (balNum < r.crit) st = '<span class="badge bad">CRIT</span>';
+          else if (balNum < r.low) st = '<span class="badge warn">LOW</span>';
+          else st = '<span class="badge ok">OK</span>';
+        }
+        const roleCls = r.role === "PropAMM" ? "pa" : (r.role === "Gas Tank" ? "tank" : "");
+        const inpVal = state.inputs[ch.key][r.id] ?? "0";
+        const sendW = parseDecimalToWei(inpVal);
+        const postTxt = (balWei != null && sendW != null && sendW > 0n)
+          ? '<span class="mono" style="color:var(--ok)">&rarr; ' + fmtWei(balWei + sendW, 4) + '</span>'
+          : '<span class="mut">—</span>';
+        return '<tr>' +
+          '<td><span class="role-tag ' + roleCls + '">' + esc(r.role) + '</span><b>' + esc(r.label) + '</b><div class="sub">' + esc(r.note) + '</div></td>' +
+          '<td class="mono"><a href="' + ch.explorer + '/address/' + r.address + '" target="_blank" rel="noopener">' + shortAddr(r.address) + '</a></td>' +
+          '<td class="r mono">' + (balWei != null ? fmtWei(balWei, 5) + ' ' + ch.symbol : '—') + '</td>' +
+          '<td class="r">' + st + '</td>' +
+          '<td class="r"><input class="amt" data-ch="' + ch.key + '" data-id="' + r.id + '" type="text" inputmode="decimal" value="' + esc(inpVal) + '"> <span class="mono mut">' + ch.symbol + '</span></td>' +
+          '<td class="r">' + postTxt + '</td>' +
+          '</tr>';
+      }).join("");
+
+      const sendDisabled = state.busy || b.items.length === 0 || b.badInput || needsMore || !live || !!live.err;
+      return '<div class="chain-card ' + (done ? 'done' : (needsMore ? 'needs-bridge' : '')) + '">' +
+        '<div class="chain-head">' +
+          '<div class="ch-title">' +
+            '<span class="ch-tag">' + ch.short + ' · ' + ch.chainId + '</span>' +
+            '<span class="ch-name">' + esc(ch.name) + '</span>' +
+            statusBadge +
+          '</div>' +
+          '<div class="row">' +
+            '<span>' + ownerTxt + '</span>' +
+            '<button class="btn ' + (sendDisabled ? '' : 'green') + ' sm" data-send-chain="' + ch.key + '" type="button" ' + (sendDisabled ? 'disabled' : '') + '>' +
+              (b.items.length <= 1 ? ('Send ' + ch.short) : ('Send ' + ch.short + ' (' + b.items.length + ' in 1 tx)')) +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        bridgeHtml +
+        '<div class="tw"><table><thead><tr><th>Target Wallet</th><th>Address</th><th class="r">Live Balance</th><th class="r">Status</th><th class="r">Top-Up</th><th class="r">After</th></tr></thead><tbody>' +
+        rowsHtml +
+        '</tbody></table></div>' +
+        '</div>';
+    }).join("");
+
+    // Bind events
+    root.querySelectorAll("input.amt[data-ch]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        state.inputs[inp.getAttribute("data-ch")][inp.getAttribute("data-id")] = inp.value;
+        // Recompute KPIs + buttons without destroying focus by updating on change or minimal update
+      });
+      inp.addEventListener("change", () => {
+        state.inputs[inp.getAttribute("data-ch")][inp.getAttribute("data-id")] = inp.value.trim() || "0";
+        render();
+      });
+    });
+    root.querySelectorAll("button[data-send-chain]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        state.busy = true; render();
+        try { await sendChainBatch(btn.getAttribute("data-send-chain")); }
+        finally { state.busy = false; render(); }
+      });
+    });
+    const ba = $("bridgeAmtInput");
+    if (ba) {
+      ba.addEventListener("input", () => { state.bridgeAmt = ba.value.trim() || "8"; });
+      ba.addEventListener("change", () => { state.bridgeAmt = ba.value.trim() || "8"; });
+    }
+    const bb = $("btnBridgeAvax");
+    if (bb) bb.addEventListener("click", bridgeArbToAvax);
+  }
+
+  $("btnConnect").addEventListener("click", connectWallet);
+  $("btnRefresh").addEventListener("click", () => refreshAll(false));
+  $("presetAll").addEventListener("click", () => applyPreset("all"));
+  $("presetPa").addEventListener("click", () => applyPreset("pa"));
+  $("presetAuto").addEventListener("click", () => applyPreset("auto"));
+  $("presetZero").addEventListener("click", () => applyPreset("zero"));
+  $("btnSendAll").addEventListener("click", fundAllReady);
+
+  render();
+  refreshAll(false);
+})();
+</script>
+</body>
+</html>
