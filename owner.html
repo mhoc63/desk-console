@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Owner signature</title>
+<!-- One owner job = one signature through our OwnerMulticall contract. The link picks the job: owner.html?p=arb-signers
+     Jobs and addresses are fixed in this file. No outside scripts or requests: everything goes through the browser wallet. -->
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --line:#dfe3e8; --text:#14181f; --soft:#5c6673; --main:#1257d6; --good:#137a43; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --card:#171b22; --line:#2b323c; --text:#eef1f5; --soft:#9aa5b3; --main:#4d8dff; --good:#4cc38a; --bad:#ff8a80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:620px; margin:6vh auto; padding:28px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  h1 { margin:0 0 12px; font-size:26px; line-height:1.25; }
+  #why { margin:0 0 20px; }
+  ul { list-style:none; margin:0 0 20px; padding:0; border-top:1px solid var(--line); }
+  li { display:grid; grid-template-columns:1fr auto; gap:0 16px; padding:9px 0; border-bottom:1px solid var(--line); }
+  li code { grid-column:1 / -1; color:var(--soft); } li b { font-weight:600; color:var(--soft); } li b.good { color:var(--good); }
+  dl { margin:0 0 24px; display:grid; grid-template-columns:auto 1fr; gap:8px 20px; }
+  dt { color:var(--soft); } dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+  code { font:13px/1.5 ui-monospace, monospace; overflow-wrap:anywhere; }
+  button { width:100%; padding:14px; font:600 17px/1.2 inherit; font-family:inherit; color:#fff; background:var(--main); border:0; border-radius:8px; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  button:focus-visible, a:focus-visible { outline:3px solid var(--text); outline-offset:2px; }
+  #msg { margin:18px 0 0; min-height:1.5em; overflow-wrap:anywhere; } .good { color:var(--good); } .bad { color:var(--bad); } a { color:var(--main); }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Owner signature</h1>
+  <div id="body" hidden>
+    <p id="why"></p>
+    <ul id="parts"></ul>
+    <dl>
+      <dt>Sign with</dt><dd><code id="who"></code></dd>
+      <dt>Network</dt><dd id="net"></dd>
+      <dt>You send</dt><dd id="pay"></dd>
+    </dl>
+  </div>
+  <button id="go" type="button" disabled>Sign</button>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+'use strict';
+const PLANS = {
+ "arb-signers": {
+  "title": "Four more signers for the Arbitrum bot",
+  "button": "Sign once",
+  "net": "Arbitrum One",
+  "chain": 42161,
+  "sym": "ETH",
+  "scan": "https://arbiscan.io",
+  "why": "Today the bot waits for each trade to finish before it sends the next one. Four more signers let it send several at once. They can only trade: withdrawals still go only to your own wallet.",
+  "after": "All done. The four signers may trade and have their gas.",
+  "parts": [
+   {
+    "label": "Signer 1 may trade",
+    "shown": "0x1108Fb3Bf92e4f96619067f2Fbcf6073DD80F018",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f0000000000000000000000001108fb3bf92e4f96619067f2fbcf6073dd80f0180000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a0110000000000000000000000001108fb3bf92e4f96619067f2fbcf6073dd80f018",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "Signer 2 may trade",
+    "shown": "0xa02D374C8EBDBDf1A6E78Bf37A8875f1429c117f",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f000000000000000000000000a02d374c8ebdbdf1a6e78bf37a8875f1429c117f0000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a011000000000000000000000000a02d374c8ebdbdf1a6e78bf37a8875f1429c117f",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "Signer 3 may trade",
+    "shown": "0x9AeAbC1dde992873EB3c8F4Cdf01177eE76Dd38D",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f0000000000000000000000009aeabc1dde992873eb3c8f4cdf01177ee76dd38d0000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a0110000000000000000000000009aeabc1dde992873eb3c8f4cdf01177ee76dd38d",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "Signer 4 may trade",
+    "shown": "0x93b4b6FF827eE58B0244361dFe9bDE005f089483",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f00000000000000000000000093b4b6ff827ee58b0244361dfe9bde005f0894830000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a01100000000000000000000000093b4b6ff827ee58b0244361dfe9bde005f089483",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "0.1 ETH for the gas of signer 1",
+    "shown": "0x1108Fb3Bf92e4f96619067f2Fbcf6073DD80F018",
+    "to": "0x1108Fb3Bf92e4f96619067f2Fbcf6073DD80F018",
+    "value": "100000000000000000",
+    "data": "0x",
+    "enough": "50000000000000000"
+   },
+   {
+    "label": "0.1 ETH for the gas of signer 2",
+    "shown": "0xa02D374C8EBDBDf1A6E78Bf37A8875f1429c117f",
+    "to": "0xa02D374C8EBDBDf1A6E78Bf37A8875f1429c117f",
+    "value": "100000000000000000",
+    "data": "0x",
+    "enough": "50000000000000000"
+   },
+   {
+    "label": "0.1 ETH for the gas of signer 3",
+    "shown": "0x9AeAbC1dde992873EB3c8F4Cdf01177eE76Dd38D",
+    "to": "0x9AeAbC1dde992873EB3c8F4Cdf01177eE76Dd38D",
+    "value": "100000000000000000",
+    "data": "0x",
+    "enough": "50000000000000000"
+   },
+   {
+    "label": "0.1 ETH for the gas of signer 4",
+    "shown": "0x93b4b6FF827eE58B0244361dFe9bDE005f089483",
+    "to": "0x93b4b6FF827eE58B0244361dFe9bDE005f089483",
+    "value": "100000000000000000",
+    "data": "0x",
+    "enough": "50000000000000000"
+   }
+  ]
+ }
+};
+const OWNER = '0xf64C86a778B4A398a0e08565e2A77C91c88cE895', BATCH = '0x05827cf12EB3F5826488C47889FeC8Fb2F4cd89D';
+const $ = id => document.getElementById(id);
+function say(text, kind, link) {
+  const p = $('msg'); p.textContent = text; p.className = kind || '';
+  if (link) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'See the transaction'; p.append(' ', a); }
+}
+function show(wei) { const s = (wei / 10n ** 12n).toString().padStart(7, '0'); return (s.slice(0, -6) + '.' + s.slice(-6)).replace(/\.?0+$/, ''); }
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const word = x => BigInt(x).toString(16).padStart(64, '0');
+// OwnerMulticall.exec((address target, uint256 value, bytes data)[])
+function encode(calls) {
+  const t = calls.map(c => { const d = c.data.slice(2), n = d.length / 2; return word(c.to) + word(c.value) + word(96) + word(n) + d.padEnd(Math.ceil(n / 32) * 64, '0'); });
+  let off = 32 * calls.length;
+  const heads = t.map(x => { const h = word(off); off += x.length / 2; return h; });
+  return '0x5c3e9760' + word(32) + word(calls.length) + heads.join('') + t.join('');
+}
+
+const key = new URLSearchParams(location.search).get('p') || '';
+const P = Object.hasOwn(PLANS, key) ? PLANS[key] : null, memo = 'owner-sent:' + key;
+const found = [];
+window.addEventListener('eip6963:announceProvider', e => { if (e.detail && e.detail.info && e.detail.provider) found.push(e.detail); });
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+function wallet() {
+  const rabby = found.find(x => x.info.rdns === 'io.rabby' || /rabby/i.test(x.info.name || ''));
+  return (rabby && rabby.provider) || window.ethereum || (found[0] && found[0].provider) || null;
+}
+async function state(p) {
+  const done = await Promise.all(P.parts.map(async x => x.check
+    ? same(await p.request({ method: 'eth_call', params: [{ to: x.check.to, data: x.check.data }, 'latest'] }), x.check.want)
+    : BigInt(await p.request({ method: 'eth_getBalance', params: [x.to, 'latest'] })) >= BigInt(x.enough)));
+  P.parts.forEach((x, i) => { const s = $('s' + i); s.textContent = done[i] ? 'done' : 'to do'; s.className = done[i] ? 'good' : ''; });
+  return P.parts.filter((_, i) => !done[i]);
+}
+async function onChain(p) { return Number(await p.request({ method: 'eth_chainId' })) === P.chain; }
+async function receipt(p, h) { try { return await p.request({ method: 'eth_getTransactionReceipt', params: [h] }); } catch (_) { return null; } }
+
+async function sign() {
+  const p = wallet();
+  if (!p) return say('No wallet found. Open this page in Brave with Rabby switched on.', 'bad');
+  $('go').disabled = true;
+  let hash = null;
+  try {
+    say('Rabby is asking you to connect.');
+    const from = (await p.request({ method: 'eth_requestAccounts' }))[0];
+    if (!same(from, OWNER)) throw new Error('This needs your owner account ' + OWNER + '. Pick it in Rabby for this page, then press the button again.');
+    if (!await onChain(p)) {
+      say('Rabby is asking you to switch to ' + P.net + '.');
+      await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x' + P.chain.toString(16) }] });
+      if (!await onChain(p)) throw new Error('Rabby is not on ' + P.net + '. Switch it there and press the button again.');
+    }
+    let last = null; try { last = JSON.parse(localStorage.getItem(memo)); } catch (_) {}
+    if (last && Date.now() - last.t < 30 * 60e3 && !await receipt(p, last.h)) { $('go').disabled = false; return say('Your last transaction is still on its way. Wait a minute, then press again.', '', P.scan + '/tx/' + last.h); }
+    say('Reading what is still to do.');
+    const todo = await state(p);
+    if (!todo.length) { $('go').textContent = 'Done'; return say(P.after, 'good'); }
+    const value = todo.reduce((s, x) => s + BigInt(x.value), 0n);
+    const have = BigInt(await p.request({ method: 'eth_getBalance', params: [from, 'latest'] }));
+    $('pay').textContent = show(value) + ' ' + P.sym + ', this account holds ' + show(have) + ' ' + P.sym;
+    if (have <= value) throw new Error('This account holds only ' + show(have) + ' ' + P.sym + ' on ' + P.net + '. It needs a little more than ' + show(value) + '.');
+    const tx = { from, to: BATCH, value: '0x' + value.toString(16), data: encode(todo) };
+    say('Testing the transaction without sending it.');
+    try { await p.request({ method: 'eth_call', params: [tx, 'latest'] }); }
+    catch (e) { throw new Error('The network says this would fail (' + ((e && e.message) || 'no reason given').slice(0, 160) + ').'); }
+    say('The test passed. Check in Rabby that it goes to ' + BATCH.slice(0, 6) + '…' + BATCH.slice(-4) + ' with ' + show(value) + ' ' + P.sym + ', then sign.');
+    hash = await p.request({ method: 'eth_sendTransaction', params: [tx] });
+    try { localStorage.setItem(memo, JSON.stringify({ t: Date.now(), h: hash })); } catch (_) {}
+    $('go').textContent = 'Signed';
+    const link = P.scan + '/tx/' + hash;
+    say('Signed. Waiting for the network.', '', link);
+    for (let i = 0; i < 100; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      const r = await receipt(p, hash);
+      if (!r) continue;
+      if (Number(r.status) !== 1) { $('go').textContent = P.button; $('go').disabled = false; return say('The transaction failed. Only the fee was spent.', 'bad', link); }
+      const left = await state(p);
+      return left.length ? say('The transaction went through, but some lines still say "to do". Tell me and I will look.', 'bad', link) : say(P.after, 'good', link);
+    }
+    say('Still waiting after several minutes. Check it here:', '', link);
+  } catch (e) {
+    say(e && e.code === 4001 ? 'You declined it in Rabby. Nothing was sent.' : ((e && e.message) || 'Something went wrong.') + (hash ? '' : ' Nothing was sent.'), 'bad');
+    if (!hash) $('go').disabled = false;
+  }
+}
+if (P) {
+  document.title = P.title; $('title').textContent = P.title; $('why').textContent = P.why; $('net').textContent = P.net;
+  $('who').textContent = OWNER; $('pay').textContent = show(P.parts.reduce((s, x) => s + BigInt(x.value), 0n)) + ' ' + P.sym;
+  P.parts.forEach((x, i) => {
+    const li = document.createElement('li'), t = document.createElement('span'), c = document.createElement('code'), s = document.createElement('b');
+    t.textContent = x.label; c.textContent = x.shown; s.id = 's' + i; s.textContent = ''; li.append(t, s, c); $('parts').append(li);
+  });
+  $('body').hidden = false; $('go').textContent = P.button; $('go').disabled = false; $('go').addEventListener('click', sign);
+} else {
+  $('title').textContent = 'This link is not complete'; $('go').hidden = true; say('It does not name one of our jobs. Nothing can be signed from here.', 'bad');
+}
+
+</script>
+</body>
+</html>
