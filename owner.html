@@ -226,7 +226,7 @@ const PLANS = {
   "sym": "BNB",
   "scan": "https://bscscan.com",
   "fee": "1000000000000000",
-  "why": "The signers of the bot pay every trade in BNB and run dry every few days. After this one signature they look after that themselves: when a signer runs low, about $10 of USDT from the vault is turned into BNB and sent to it. The two contracts can pay only our own signers, each at most 40 times a day. The twelve new signers are for two small programs that trade from the same vault; they start only when their review is passed. All signers can only trade: withdrawals still go only to your own wallet.",
+  "why": "The signers of the bot pay every trade in BNB and run dry every few days. After this one signature they look after that themselves: when a signer runs low, about $10 of USDT from the vault is turned into BNB and sent to it. The two contracts can pay only our own signers, each at most 40 times a day. The twelve new signers are for two small programs that trade from the same vault; they start only when their review is passed. The last line adds one Uniswap pool (ETH against BTC) to the pools the bot may trade with. All signers can only trade: withdrawals still go only to your own wallet.",
   "after": "All done. The signers now refill themselves, nothing else to do.",
   "parts": [
    {
@@ -458,6 +458,18 @@ const PLANS = {
     "check": {
      "to": "0x79CfF7a8923e897ca52d44cBB76e2e67e78F9297",
      "data": "0x9ac2a011000000000000000000000000fd51966caa27224e797260011d234b4302c81492",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "The bot may also trade ETH against BTC in this Uniswap pool",
+    "shown": "0xaD49a27684dF5A1Dcc13ac30fC8081a1b5F3FC09",
+    "to": "0x79CfF7a8923e897ca52d44cBB76e2e67e78F9297",
+    "value": "0",
+    "data": "0x32e822e4000000000000000000000000ad49a27684df5a1dcc13ac30fc8081a1b5f3fc090000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x79CfF7a8923e897ca52d44cBB76e2e67e78F9297",
+     "data": "0xf0bbcec4000000000000000000000000ad49a27684df5a1dcc13ac30fc8081a1b5f3fc09",
      "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
     }
    }
@@ -471,7 +483,7 @@ const PLANS = {
   "sym": "BNB",
   "scan": "https://bscscan.com",
   "fee": "1000000000000000",
-  "why": "The signers of the bot pay every trade in BNB and run dry every few days. After this one signature they look after that themselves: when a signer runs low, about $10 of USDT from the vault is turned into BNB and sent to it. The two contracts can pay only our own signers, each at most 40 times a day. The twelve new signers are for two small programs that trade from the same vault; they start only when their review is passed. All signers can only trade: withdrawals still go only to your own wallet.",
+  "why": "The signers of the bot pay every trade in BNB and run dry every few days. After this one signature they look after that themselves: when a signer runs low, about $10 of USDT from the vault is turned into BNB and sent to it. The two contracts can pay only our own signers, each at most 40 times a day. The twelve new signers are for two small programs that trade from the same vault; they start only when their review is passed. The last line adds one Uniswap pool (ETH against BTC) to the pools the bot may trade with. All signers can only trade: withdrawals still go only to your own wallet.",
   "after": "All done. The signers now refill themselves, nothing else to do.",
   "parts": [
    {
@@ -703,6 +715,18 @@ const PLANS = {
     "check": {
      "to": "0x79CfF7a8923e897ca52d44cBB76e2e67e78F9297",
      "data": "0x9ac2a011000000000000000000000000fd51966caa27224e797260011d234b4302c81492",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "The bot may also trade ETH against BTC in this Uniswap pool",
+    "shown": "0xaD49a27684dF5A1Dcc13ac30fC8081a1b5F3FC09",
+    "to": "0x79CfF7a8923e897ca52d44cBB76e2e67e78F9297",
+    "value": "0",
+    "data": "0x32e822e4000000000000000000000000ad49a27684df5a1dcc13ac30fc8081a1b5f3fc090000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x79CfF7a8923e897ca52d44cBB76e2e67e78F9297",
+     "data": "0xf0bbcec4000000000000000000000000ad49a27684df5a1dcc13ac30fc8081a1b5f3fc09",
      "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
     }
    }
