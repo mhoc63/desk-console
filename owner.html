@@ -47,17 +47,17 @@
 'use strict';
 const PLANS = {
  "arb-signers": {
-  "title": "Four more signers for the Arbitrum bot",
+  "title": "Eight more signers for Arbitrum",
   "button": "Sign once",
   "net": "Arbitrum One",
   "chain": 42161,
   "sym": "ETH",
   "scan": "https://arbiscan.io",
-  "why": "Today the bot waits for each trade to finish before it sends the next one. Four more signers let it send several at once. They can only trade: withdrawals still go only to your own wallet.",
-  "after": "All done. The four signers may trade and have their gas.",
+  "why": "Today the bot waits for each trade to finish before it sends the next one. Four more signers let it send several at once. The other four are for a second small program that takes what is left at the end of each block; it starts only when its review is passed. All of them can only trade: withdrawals still go only to your own wallet.",
+  "after": "All done. The eight signers may trade and have their gas.",
   "parts": [
    {
-    "label": "Signer 1 may trade",
+    "label": "Bot signer 1 may trade",
     "shown": "0x1108Fb3Bf92e4f96619067f2Fbcf6073DD80F018",
     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
     "value": "0",
@@ -69,7 +69,7 @@ const PLANS = {
     }
    },
    {
-    "label": "Signer 2 may trade",
+    "label": "Bot signer 2 may trade",
     "shown": "0xa02D374C8EBDBDf1A6E78Bf37A8875f1429c117f",
     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
     "value": "0",
@@ -81,7 +81,7 @@ const PLANS = {
     }
    },
    {
-    "label": "Signer 3 may trade",
+    "label": "Bot signer 3 may trade",
     "shown": "0x9AeAbC1dde992873EB3c8F4Cdf01177eE76Dd38D",
     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
     "value": "0",
@@ -93,7 +93,7 @@ const PLANS = {
     }
    },
    {
-    "label": "Signer 4 may trade",
+    "label": "Bot signer 4 may trade",
     "shown": "0x93b4b6FF827eE58B0244361dFe9bDE005f089483",
     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
     "value": "0",
@@ -105,36 +105,116 @@ const PLANS = {
     }
    },
    {
-    "label": "0.1 ETH for the gas of signer 1",
+    "label": "End-of-block signer 1 may trade",
+    "shown": "0xD500bADE3d8001fb5F9F904aAb56b06cD417EFb9",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f000000000000000000000000d500bade3d8001fb5f9f904aab56b06cd417efb90000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a011000000000000000000000000d500bade3d8001fb5f9f904aab56b06cd417efb9",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "End-of-block signer 2 may trade",
+    "shown": "0x648F6D917963c216C4CEEb186D70137B90F2c426",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f000000000000000000000000648f6d917963c216c4ceeb186d70137b90f2c4260000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a011000000000000000000000000648f6d917963c216c4ceeb186d70137b90f2c426",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "End-of-block signer 3 may trade",
+    "shown": "0xd00A2C98365a2a32945C1Efa7b91D3fa987E9D55",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f000000000000000000000000d00a2c98365a2a32945c1efa7b91d3fa987e9d550000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a011000000000000000000000000d00a2c98365a2a32945c1efa7b91d3fa987e9d55",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "End-of-block signer 4 may trade",
+    "shown": "0x71c89EE019Ad779d2Cd795a3c7D9334AED036Cf5",
+    "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+    "value": "0",
+    "data": "0x1e1bff3f00000000000000000000000071c89ee019ad779d2cd795a3c7d9334aed036cf50000000000000000000000000000000000000000000000000000000000000001",
+    "check": {
+     "to": "0x7A5c2F349D614f788b0d7cd439545E4A84e4489B",
+     "data": "0x9ac2a01100000000000000000000000071c89ee019ad779d2cd795a3c7d9334aed036cf5",
+     "want": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    }
+   },
+   {
+    "label": "0.05 ETH of gas for bot signer 1",
     "shown": "0x1108Fb3Bf92e4f96619067f2Fbcf6073DD80F018",
     "to": "0x1108Fb3Bf92e4f96619067f2Fbcf6073DD80F018",
-    "value": "100000000000000000",
+    "value": "50000000000000000",
     "data": "0x",
-    "enough": "50000000000000000"
+    "enough": "25000000000000000"
    },
    {
-    "label": "0.1 ETH for the gas of signer 2",
+    "label": "0.05 ETH of gas for bot signer 2",
     "shown": "0xa02D374C8EBDBDf1A6E78Bf37A8875f1429c117f",
     "to": "0xa02D374C8EBDBDf1A6E78Bf37A8875f1429c117f",
-    "value": "100000000000000000",
+    "value": "50000000000000000",
     "data": "0x",
-    "enough": "50000000000000000"
+    "enough": "25000000000000000"
    },
    {
-    "label": "0.1 ETH for the gas of signer 3",
+    "label": "0.05 ETH of gas for bot signer 3",
     "shown": "0x9AeAbC1dde992873EB3c8F4Cdf01177eE76Dd38D",
     "to": "0x9AeAbC1dde992873EB3c8F4Cdf01177eE76Dd38D",
-    "value": "100000000000000000",
+    "value": "50000000000000000",
     "data": "0x",
-    "enough": "50000000000000000"
+    "enough": "25000000000000000"
    },
    {
-    "label": "0.1 ETH for the gas of signer 4",
+    "label": "0.05 ETH of gas for bot signer 4",
     "shown": "0x93b4b6FF827eE58B0244361dFe9bDE005f089483",
     "to": "0x93b4b6FF827eE58B0244361dFe9bDE005f089483",
-    "value": "100000000000000000",
+    "value": "50000000000000000",
     "data": "0x",
-    "enough": "50000000000000000"
+    "enough": "25000000000000000"
+   },
+   {
+    "label": "0.05 ETH of gas for end-of-block signer 1",
+    "shown": "0xD500bADE3d8001fb5F9F904aAb56b06cD417EFb9",
+    "to": "0xD500bADE3d8001fb5F9F904aAb56b06cD417EFb9",
+    "value": "50000000000000000",
+    "data": "0x",
+    "enough": "25000000000000000"
+   },
+   {
+    "label": "0.05 ETH of gas for end-of-block signer 2",
+    "shown": "0x648F6D917963c216C4CEEb186D70137B90F2c426",
+    "to": "0x648F6D917963c216C4CEEb186D70137B90F2c426",
+    "value": "50000000000000000",
+    "data": "0x",
+    "enough": "25000000000000000"
+   },
+   {
+    "label": "0.05 ETH of gas for end-of-block signer 3",
+    "shown": "0xd00A2C98365a2a32945C1Efa7b91D3fa987E9D55",
+    "to": "0xd00A2C98365a2a32945C1Efa7b91D3fa987E9D55",
+    "value": "50000000000000000",
+    "data": "0x",
+    "enough": "25000000000000000"
+   },
+   {
+    "label": "0.05 ETH of gas for end-of-block signer 4",
+    "shown": "0x71c89EE019Ad779d2Cd795a3c7D9334AED036Cf5",
+    "to": "0x71c89EE019Ad779d2Cd795a3c7D9334AED036Cf5",
+    "value": "50000000000000000",
+    "data": "0x",
+    "enough": "25000000000000000"
    }
   ]
  },
