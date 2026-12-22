@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Market maker vault</title>
+<!-- Signing page for the treasury wallet: gas for the bot, money into the vault, and everything back out.
+     No outside scripts or requests: every read and every transaction goes through the browser wallet.
+     Everything that depends on the deployment is in CONFIG below. -->
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --line:#dfe3e8; --text:#14181f; --soft:#5c6673; --main:#1257d6; --good:#137a43; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --card:#171b22; --line:#2b323c; --text:#eef1f5; --soft:#9aa5b3; --main:#4d8dff; --good:#4cc38a; --bad:#ff8a80; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:600px; margin:5vh auto; padding:0 16px; display:grid; gap:16px; }
+  section { padding:24px 28px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  h1 { margin:0 0 8px; font-size:26px; line-height:1.25; }
+  h2 { margin:0 0 10px; font-size:20px; line-height:1.3; }
+  p { margin:0 0 14px; }
+  dl { margin:0 0 18px; display:grid; grid-template-columns:auto 1fr; gap:8px 20px; }
+  dt { color:var(--soft); } dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+  ul { margin:0 0 18px; padding:0; list-style:none; } li { padding-left:1.6em; position:relative; }
+  li::before { position:absolute; left:0; content:'…'; color:var(--soft); } li.good::before { content:'✓'; color:var(--good); font-weight:700; } li.bad::before { content:'✕'; color:var(--bad); font-weight:700; }
+  code { font:14px/1.5 ui-monospace, monospace; }
+  label { display:block; margin:0 0 6px; color:var(--soft); }
+  input { width:100%; padding:12px; margin:0 0 14px; font:600 18px/1.2 inherit; font-family:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; font-variant-numeric:tabular-nums; }
+  button { width:100%; padding:14px; font:600 17px/1.2 inherit; font-family:inherit; color:#fff; background:var(--main); border:0; border-radius:8px; cursor:pointer; }
+  button.danger { background:#b3261e; } button.plain { color:var(--text); background:transparent; border:1px solid var(--line); }
+  button:disabled { opacity:.55; cursor:default; }
+  button + button, .msg + button { margin-top:12px; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline:3px solid var(--text); outline-offset:2px; }
+  .msg { margin:14px 0 0; } .msg:empty { display:none; } .soft { color:var(--soft); } .good { color:var(--good); } .bad { color:var(--bad); } a { color:var(--main); }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Market maker vault</h1>
+    <p>The vault is a contract that holds the money for our own market maker. The bot can trade with it, but tokens can leave only to your treasury wallet.</p>
+    <dl>
+      <dt>Your wallet</dt><dd id="me">not connected</dd>
+      <dt>Network</dt><dd id="net">–</dd>
+      <dt>Vault</dt><dd><code id="vaultAddr">–</code></dd>
+      <dt>Bot</dt><dd><code id="botAddr">–</code></dd>
+    </dl>
+    <button id="connect" type="button">Connect Rabby</button>
+    <p class="msg" id="msg0" role="status"></p>
+  </section>
+
+  <section id="s1">
+    <h2>1. Send gas to the bot</h2>
+    <p>The bot pays its own network fees. It also needs this to create the vault.</p>
+    <dl>
+      <dt>Amount</dt><dd id="gasAmount">–</dd>
+      <dt>The bot holds now</dt><dd id="gasNow">–</dd>
+    </dl>
+    <button id="sendGas" type="button" disabled>Send gas</button>
+    <p class="msg" id="msg1" role="status"></p>
+  </section>
+
+  <section id="s2">
+    <h2>2. Send USDT to the vault</h2>
+    <p id="wait">This opens by itself when the vault exists and passes every check.</p>
+    <ul id="checks" hidden></ul>
+    <dl>
+      <dt>You hold</dt><dd id="usdtMine">–</dd>
+      <dt>In the vault</dt><dd id="usdtVault">–</dd>
+      <dt>In its pools</dt><dd id="usdtPools">–</dd>
+    </dl>
+    <label for="amount">USDT to send, at most <span id="max">–</span></label>
+    <input id="amount" inputmode="decimal" autocomplete="off" spellcheck="false" disabled>
+    <button id="sendUsdt" type="button" disabled>Send USDT</button>
+    <p class="msg" id="msg2" role="status"></p>
+  </section>
+
+  <section id="s3">
+    <h2>Stop or take the money out</h2>
+    <p>You can do this at any time. It does not need the bot.</p>
+    <dl>
+      <dt>Bot</dt><dd id="state">–</dd>
+      <dt>Pools</dt><dd id="pools">–</dd>
+    </dl>
+    <button id="exit" type="button" class="danger" disabled>Take everything out</button>
+    <p class="msg soft">Closes all positions and sends all USDT and all coins to your treasury wallet. The bot is locked afterwards.</p>
+    <button id="freeze" type="button" class="plain" disabled>Freeze the bot</button>
+    <p class="msg soft">Locks the bot and stops all trading. The money stays where it is.</p>
+    <button id="unfreeze" type="button" class="plain" disabled>Unfreeze</button>
+    <p class="msg soft">Lets the bot work again. Trading starts when the bot opens its pools again.</p>
+    <p class="msg" id="msg3" role="status"></p>
+  </section>
+</main>
+<script>
+'use strict';
+// ===================== CONFIG: the only part that changes with a deployment =====================
+const CONFIG = {
+  chainId: 56,
+  chainName: 'BNB Smart Chain',
+  scan: 'https://bscscan.com',
+  owner: '0xf64C86a778B4A398a0e08565e2A77C91c88cE895',   // treasury wallet, the only wallet this page works with
+  operator: '0xbA53c0328cEA4CfdEa9fA6dbF50C83d559e8F562', // the bot's address
+  vault: '0x2dd33f305fe6cD93eed6F61bbFC778C80a96A61B',    // address of the operator's first transaction
+  // keccak256 of the vault's code on chain; the same for every bot address, see contracts/vectors/deploy.json
+  codeHash: '0xc8c232b182dd38db42563b63306feeffb352ec32cfcef9f1ffeb248e58007069',
+  gasAmount: '0.15',                                      // BNB, fixed
+  usdt: '0x55d398326f99059fF775485246999027B3197955',
+  usdtDecimals: 18,
+  usdtDefault: '1000',                                    // small first; if no receipt appears, look before sending again
+  usdtMax: '8000',                                        // most that one transfer may send
+  // what the vault must answer
+  fixed: {
+    FACTORY: '0x2a53833cc95548cf52c7b159110e22D3a9018f32',
+    PROVIDER_FACTORY: '0x050502eE4Da0eE2a9D44eE6046310F9f1532aCF2',
+    ORACLE: '0xE844701934D9C6085B292e428F41b911cC0b3872',
+    VELOCITY_GUARD: '0xEbc53e61078976118E384f110c262A263decB84B',
+    DEPOSIT_ALLOWLIST: '0x65FBa4Ee8f50772aB384f19e5520DdA420B1B47D'
+  },
+  pools: {}                                               // names to show, { '0xpool': 'BTW' }; the list itself comes from the vault
+};
+// ================================================================================================
+
+const $ = id => document.getElementById(id);
+
+// ---------- keccak256 ----------
+const RC = [], ROT = [];
+{ let r = 1; const bit = () => { const o = r & 1; r = r & 0x80 ? (r << 1) ^ 0x171 : r << 1; return o; };
+  for (let i = 0; i < 24; i++) { let c = 0n; for (let j = 0; j < 7; j++) if (bit()) c ^= 1n << BigInt((1 << j) - 1); RC.push(c); }
+  for (let i = 0; i < 25; i++) ROT.push(0n);
+  let x = 1, y = 0; for (let t = 0; t < 24; t++) { ROT[x + 5 * y] = BigInt(((t + 1) * (t + 2) / 2) % 64); [x, y] = [y, (2 * x + 3 * y) % 5]; } }
+const M64 = (1n << 64n) - 1n, rol = (v, n) => n ? ((v << n) | (v >> (64n - n))) & M64 : v;
+function keccak(bytes) {
+  const rate = 136, len = (Math.floor(bytes.length / rate) + 1) * rate, m = new Uint8Array(len);
+  m.set(bytes); m[bytes.length] ^= 1; m[len - 1] ^= 0x80;
+  const s = new Array(25).fill(0n), v = new DataView(m.buffer);
+  for (let o = 0; o < len; o += rate) {
+    for (let i = 0; i < 17; i++) s[i] ^= v.getBigUint64(o + i * 8, true);
+    for (let k = 0; k < 24; k++) {
+      const c = [0, 1, 2, 3, 4].map(x => s[x] ^ s[x + 5] ^ s[x + 10] ^ s[x + 15] ^ s[x + 20]);
+      for (let x = 0; x < 5; x++) { const d = c[(x + 4) % 5] ^ rol(c[(x + 1) % 5], 1n); for (let y = 0; y < 25; y += 5) s[x + y] ^= d; }
+      const b = new Array(25);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) b[y + 5 * ((2 * x + 3 * y) % 5)] = rol(s[x + 5 * y], ROT[x + 5 * y]);
+      for (let y = 0; y < 25; y += 5) for (let x = 0; x < 5; x++) s[x + y] = b[x + y] ^ (~b[(x + 1) % 5 + y] & M64 & b[(x + 2) % 5 + y]);
+      s[0] ^= RC[k];
+    }
+  }
+  let h = '0x'; for (let i = 0; i < 4; i++) for (let j = 0n; j < 8n; j++) h += Number((s[i] >> (8n * j)) & 255n).toString(16).padStart(2, '0');
+  return h;
+}
+const fromHex = h => { const a = new Uint8Array((h.length - 2) / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(2 + 2 * i, 2), 16); return a; };
+const selector = sig => keccak(new TextEncoder().encode(sig)).slice(0, 10);
+
+// ---------- small ABI ----------
+const isAddress = a => /^0x[0-9a-fA-F]{40}$/.test(a || '');
+const same = (a, b) => isAddress(a) && isAddress(b) && a.toLowerCase() === b.toLowerCase();
+const word = v => BigInt(v).toString(16).padStart(64, '0');
+const list = a => word(32) + word(a.length) + a.map(word).join('');
+const wordAt = (h, i) => { const w = h.slice(2 + 64 * i, 66 + 64 * i); if (w.length !== 64) throw new Error('The network gave an answer this page cannot read.'); return BigInt('0x' + w); };
+const addrAt = (h, i) => { const w = wordAt(h, i); if (w >> 160n) throw new Error('The network gave an answer this page cannot read.'); return '0x' + w.toString(16).padStart(40, '0'); };
+const addrList = h => { const n = Number(wordAt(h, 1)); return Array.from({ length: n }, (_, i) => addrAt(h, 2 + i)); };
+/** Address of the first contract a wallet creates (its transaction number 0). */
+const firstContract = a => '0x' + keccak(fromHex('0xd694' + a.slice(2).toLowerCase() + '80')).slice(26);
+
+// ---------- numbers ----------
+function parseAmount(s, decimals) {
+  s = s.trim();
+  if (!/^(0|[1-9]\d{0,9})(\.\d{1,18})?$/.test(s)) return null;
+  const [w, f = ''] = s.split('.');
+  if (f.length > decimals) return null;
+  return BigInt(w) * 10n ** BigInt(decimals) + BigInt(f.padEnd(decimals, '0') || '0');
+}
+function show(v, decimals, digits = 2) {
+  const d = BigInt(decimals), whole = (v / 10n ** d).toString().replace(/\B(?=(\d{3})+$)/g, ',');
+  if (!digits || !decimals) return whole;
+  return whole + '.' + (v % 10n ** d).toString().padStart(decimals, '0').slice(0, digits).padEnd(digits, '0');
+}
+const usdt = v => show(v, CONFIG.usdtDecimals) + ' USDT', bnb = v => show(v, 18, 4) + ' BNB';
+
+function say(n, text, kind, hash) {
+  const p = $('msg' + n); p.textContent = text; p.className = 'msg ' + (kind || '');
+  if (hash) { const a = document.createElement('a'); a.href = CONFIG.scan + '/tx/' + hash; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'See the transaction'; p.append(' ', a); }
+}
+
+// ---------- wallet ----------
+const found = [];
+window.addEventListener('eip6963:announceProvider', e => { if (e.detail && e.detail.info && e.detail.provider) found.push(e.detail); });
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+function pickWallet() {
+  const rabby = found.find(x => x.info.rdns === 'io.rabby') || found.find(x => /rabby/i.test(x.info.name || ''));
+  return (rabby && rabby.provider) || window.ethereum || (found[0] && found[0].provider) || null;
+}
+let W = null, busy = false, walletGood = false, vaultGood = false, codeGood = false, moneyInside = 0n, armed = '';
+const rpc = (method, params = []) => W.request({ method, params });
+const read = (to, data) => rpc('eth_call', [{ to, data }, 'latest']);
+const ask = (to, sig, args = '') => read(to, selector(sig) + args);
+const balance = async (token, a) => wordAt(await ask(token, 'balanceOf(address)', word(a)), 0);
+async function hasReceipt(hash) { try { return await rpc('eth_getTransactionReceipt', [hash]); } catch (_) { return null; } }
+
+const ready = () => CONFIG.gasAmount && isAddress(CONFIG.operator) && isAddress(CONFIG.vault) && /^0x[0-9a-f]{64}$/i.test(CONFIG.codeHash) && same(CONFIG.vault, firstContract(CONFIG.operator));
+
+/** Refuses the wrong wallet and the wrong network. Called again right before every signature. */
+async function gate() {
+  const [me] = await rpc('eth_accounts');
+  if (!same(me, CONFIG.owner)) throw new Error('This page works only with the treasury wallet ' + short(CONFIG.owner) + '. Pick it in Rabby.');
+  if (Number(await rpc('eth_chainId')) !== CONFIG.chainId) throw new Error('Rabby is on another network. Switch it to ' + CONFIG.chainName + '.');
+  return me;
+}
+const short = a => a.slice(0, 6) + '…' + a.slice(-4);
+
+// ---------- checks of the vault ----------
+async function vaultCode() {
+  const code = await rpc('eth_getCode', [CONFIG.vault, 'latest']);
+  return code && code !== '0x' ? code : null;
+}
+async function checkVault() {
+  const code = await vaultCode();
+  if (!code) return null;
+  const out = [];
+  const add = (text, ok) => out.push({ text, ok });
+  const hashOk = keccak(fromHex(code)) === CONFIG.codeHash.toLowerCase();
+  add('The code is exactly the code we tested', hashOk);
+  add('Only your treasury wallet can take money out', hashOk && same(addrAt(await ask(CONFIG.vault, 'OWNER()'), 0), CONFIG.owner));
+  codeGood = out.every(x => x.ok);
+  if (!codeGood) return out;
+  add('It is run by our bot', same(addrAt(await ask(CONFIG.vault, 'operator()'), 0), CONFIG.operator));
+  add('It uses the real USDT', same(addrAt(await ask(CONFIG.vault, 'QUOTE()'), 0), CONFIG.usdt));
+  let right = true;
+  for (const [name, a] of Object.entries(CONFIG.fixed)) right = same(addrAt(await ask(CONFIG.vault, name + '()'), 0), a) && right;
+  add('It uses the real Metric contracts', right);
+  add('The bot is not frozen', wordAt(await ask(CONFIG.vault, 'frozen()'), 0) === 0n);
+  return out;
+}
+
+/** Everything the vault's pools hold, from the pools' own books. */
+async function readPools() {
+  const res = [];
+  for (const pool of addrList(await ask(CONFIG.vault, 'pools()'))) {
+    const p = { pool, name: short(pool), usdt: 0n, coin: 0n, decimals: 18 };
+    try {
+      const totals = wordAt(await ask(pool, 'extsload(bytes32)', word(1)), 0);
+      const info = await ask(pool, 'getImmutables()');
+      p.token = addrAt(info, 1);
+      p.usdt = (totals >> 128n) / wordAt(info, 4);
+      p.coin = (totals & ((1n << 128n) - 1n)) / wordAt(info, 3);
+      p.decimals = Number(wordAt(await ask(p.token, 'decimals()'), 0));
+      const named = Object.entries(CONFIG.pools).find(([a]) => same(a, pool));
+      p.name = named ? named[1] : 'coin ' + short(p.token);
+    } catch (_) { p.unreadable = true; }
+    res.push(p);
+  }
+  return res;
+}
+
+function setButtons() {
+  const on = W && !busy && walletGood;
+  $('connect').disabled = busy;
+  $('sendGas').disabled = !(on && ready());
+  $('amount').disabled = $('sendUsdt').disabled = !(on && vaultGood);
+  for (const id of ['exit', 'freeze', 'unfreeze']) $(id).disabled = !(on && codeGood);
+}
+
+let round = 0, startedAt = 0;                            // startedAt: 0 when no check is running
+async function refresh() {
+  if (!W) return;
+  const mine = ++round;
+  startedAt = Date.now();
+  try {
+    walletGood = false;
+    const me = await gate();
+    const [gas, checks, held] = await Promise.all([rpc('eth_getBalance', [CONFIG.operator, 'latest']), checkVault(), balance(CONFIG.usdt, CONFIG.owner)]);
+    if (mine !== round) return;
+    walletGood = true;
+    $('me').textContent = short(me) + ' (treasury)'; $('net').textContent = CONFIG.chainName;
+    $('gasNow').textContent = bnb(BigInt(gas)); $('usdtMine').textContent = usdt(held);
+    $('checks').hidden = !checks;
+    if (!checks) {
+      vaultGood = codeGood = false;
+      const used = Number(await rpc('eth_getTransactionCount', [CONFIG.operator, 'latest']));
+      if (mine !== round) return;
+      $('wait').textContent = used ? 'Stop: the bot has already sent transactions, but there is no vault at the expected address. Do not send money. Tell the desk.' : 'Waiting for the vault. This opens by itself when the vault exists and passes every check.';
+      $('wait').className = used ? 'bad' : '';
+      return;
+    }
+    vaultGood = checks.every(c => c.ok);
+    $('checks').replaceChildren(...checks.map(c => { const li = document.createElement('li'); li.textContent = c.text; li.className = c.ok ? 'good' : 'bad'; return li; }));
+    $('wait').className = vaultGood ? 'good' : 'bad';
+    $('wait').textContent = vaultGood ? 'The vault exists and passes every check.' : 'Stop: the vault does not pass every check. Do not send money. Tell the desk.';
+    if (!codeGood) return;
+    const [free, frozen, pools] = await Promise.all([balance(CONFIG.usdt, CONFIG.vault), ask(CONFIG.vault, 'frozen()'), readPools()]);
+    if (mine !== round) return;
+    const inPools = pools.reduce((s, p) => s + p.usdt, 0n);
+    moneyInside = free + inPools;
+    $('usdtVault').textContent = usdt(free); $('usdtPools').textContent = usdt(inPools);
+    $('state').textContent = wordAt(frozen, 0) ? 'frozen' : 'allowed to work';
+    $('pools').textContent = pools.length ? pools.map(p => p.name + ': ' + (p.unreadable ? 'cannot be read' : usdt(p.usdt) + ' and ' + show(p.coin, p.decimals, 4) + ' coins')).join('; ') : 'none yet';
+  } catch (e) {
+    if (mine !== round) return;
+    walletGood = vaultGood = codeGood = false; $('checks').hidden = true; $('me').textContent = $('net').textContent = 'not checked';
+    $('wait').className = ''; $('wait').textContent = 'The vault could not be checked. This opens again when the checks pass.';
+    say(0, message(e), 'bad');
+  } finally { if (mine === round) { startedAt = 0; setButtons(); } }
+}
+function message(e) {
+  if (e && e.code === 4001) return 'You declined it in Rabby. Nothing was sent.';
+  return (e && e.message) || 'Something went wrong.';
+}
+
+// ---------- sending ----------
+const MAX_GAS = 16777216n;                               // BNB Chain accepts no transaction above this
+const ROOM = 12000000n;                                  // size of one exit, leaves room for the 30% on top
+/** True when the contract itself said no; false when only the node or the wallet had a problem. */
+const refused = e => !!e && (e.code === 3 || /revert|out of gas/i.test(e.message || ''));
+/** Test run, then signature, then waits for the result. Returns true when the transaction went through. */
+async function send(n, tx, doing, done) {
+  let hash = null;
+  try {
+    say(n, 'Testing this step on the network first.');
+    let gas;
+    try {
+      const r = await rpc('eth_call', [tx, 'latest']);
+      if (tx.expectTrue && (r === '0x' ? 0n : wordAt(r, 0)) !== 1n) throw new Error('refused');
+      gas = BigInt(await rpc('eth_estimateGas', [{ from: tx.from, to: tx.to, data: tx.data, value: tx.value }]));
+      if (gas > MAX_GAS) throw new Error('It is too big for one transaction.');
+    } catch (e) { throw new Error('The test run failed, so nothing was sent to Rabby. ' + ((e && e.message) || '').slice(0, 160)); }
+    await gate();
+    say(n, doing);
+    hash = await rpc('eth_sendTransaction', [{ from: tx.from, to: tx.to, data: tx.data, value: tx.value, gas: '0x' + (gas * 13n / 10n > MAX_GAS ? MAX_GAS : gas * 13n / 10n).toString(16), chainId: '0x' + CONFIG.chainId.toString(16) }]);
+    if (!/^0x[0-9a-fA-F]{64}$/.test(hash || '')) { hash = null; throw new Error('Rabby gave no transaction number. Look in Rabby whether it was sent.'); }
+  } catch (e) { say(n, message(e), 'bad'); return false; }
+  say(n, 'Sent. Waiting for the network.', '', hash);
+  for (let i = 0; i < 100; i++) {
+    const r = await hasReceipt(hash);
+    if (r) {
+      if (Number(r.status) !== 1) { say(n, 'The transaction failed. Only the network fee was spent.', 'bad', hash); return false; }
+      say(n, done, 'good', hash);
+      return true;
+    }
+    await new Promise(f => setTimeout(f, CONFIG.pollMs || 3000));
+  }
+  say(n, 'Still waiting after several minutes. Do not send it again before you have looked here:', 'bad', hash);
+  return false;
+}
+/** Runs one step at a time; every button is off meanwhile. */
+function step(n, f) {
+  return async () => {
+    if (busy || !W) return;
+    busy = true; setButtons();
+    try { await f(await gate()); } catch (e) { say(n, message(e), 'bad'); } finally { busy = false; await refresh(); setButtons(); }
+  };
+}
+/** The second press within a minute confirms something that was already done once. */
+function twice(key, n, button, text) {
+  if (armed === key) { armed = ''; button.textContent = button.dataset.label; return true; }
+  armed = key; button.textContent = 'Yes, send it again'; say(n, text, 'bad');
+  setTimeout(() => { if (armed === key) { armed = ''; button.textContent = button.dataset.label; } }, 60000);
+  return false;
+}
+
+async function connect() {
+  W = pickWallet();
+  if (!W) return say(0, 'No wallet found. Open this page in Brave with Rabby switched on.', 'bad');
+  busy = true; setButtons();
+  try {
+    say(0, 'Rabby is asking you to connect.');
+    await rpc('eth_requestAccounts');
+    if (Number(await rpc('eth_chainId')) !== CONFIG.chainId) {
+      say(0, 'Rabby is asking you to switch to ' + CONFIG.chainName + '.');
+      await rpc('wallet_switchEthereumChain', [{ chainId: '0x' + CONFIG.chainId.toString(16) }]);
+    }
+    await gate();
+    say(0, 'Connected.', 'good');
+    if (W.on && !W.watched) { W.watched = true; for (const ev of ['accountsChanged', 'chainChanged']) W.on(ev, () => { walletGood = vaultGood = codeGood = false; setButtons(); say(0, ''); refresh(); }); }
+  } catch (e) { say(0, message(e), 'bad'); W = null; vaultGood = codeGood = false; } finally { busy = false; await refresh(); setButtons(); }
+}
+
+const sendGas = step(1, async me => {
+  const value = parseAmount(CONFIG.gasAmount, 18);
+  if (await rpc('eth_getCode', [CONFIG.operator, 'latest']) !== '0x') throw new Error('The bot address is a contract. That is wrong, so nothing was sent.');
+  const have = BigInt(await rpc('eth_getBalance', [CONFIG.operator, 'latest']));
+  if (have * 2n >= value && !twice('gas', 1, $('sendGas'), 'The bot already holds ' + bnb(have) + '. Press again only if you want to send more.')) return;
+  await send(1, { from: me, to: CONFIG.operator, value: '0x' + value.toString(16), data: '0x' }, 'Check in Rabby: ' + CONFIG.gasAmount + ' BNB to ' + short(CONFIG.operator) + '. Then sign.', 'Arrived. The bot has gas.');
+});
+
+const sendUsdt = step(2, async me => {
+  const v = parseAmount($('amount').value, CONFIG.usdtDecimals), max = parseAmount(CONFIG.usdtMax, CONFIG.usdtDecimals);
+  if (v === null || v === 0n) throw new Error('Write the amount as a plain number, for example 2500 or 2500.50.');
+  if (v > max) throw new Error('At most ' + usdt(max) + ' at a time.');
+  const checks = await checkVault();
+  if (!checks || !checks.every(c => c.ok)) throw new Error('The vault does not pass every check. Nothing was sent.');
+  if (await balance(CONFIG.usdt, me) < v) throw new Error('Your wallet holds less than ' + usdt(v) + '.');
+  if (moneyInside >= 10n ** BigInt(CONFIG.usdtDecimals) && !twice('usdt' + v, 2, $('sendUsdt'), 'There are already ' + usdt(moneyInside) + ' in the vault and its pools. Press again only if you want to add ' + usdt(v) + '.')) return;
+  await send(2, { from: me, to: CONFIG.usdt, value: '0x0', data: selector('transfer(address,uint256)') + word(CONFIG.vault) + word(v), expectTrue: true },
+    'Check in Rabby: ' + usdt(v) + ' to the vault ' + short(CONFIG.vault) + '. Then sign.', usdt(v) + ' arrived in the vault.');
+});
+
+const exitData = a => selector('exit(address[])') + list(a);
+const takeOut = step(3, async me => {
+  if (!await checkVault() || !codeGood) throw new Error('The contract at the vault address is not our vault. Nothing was sent.');
+  say(3, 'Testing every pool on the network first.');
+  const now = [], later = [], bad = [];
+  let room = ROOM;
+  for (const p of (await readPools()).sort((a, b) => a.usdt < b.usdt ? 1 : a.usdt > b.usdt ? -1 : 0)) {
+    // a coin that does not even answer is not "empty": the test run below decides
+    if (!p.unreadable && p.usdt === 0n && p.coin === 0n && await balance(p.token, CONFIG.vault).catch(() => 1n) === 0n) continue;
+    // one coin that cannot be moved must not keep the rest inside
+    for (let i = 0; ; i++) {
+      try {
+        const one = { from: me, to: CONFIG.vault, data: exitData([p.pool]) };
+        await rpc('eth_call', [one, 'latest']);
+        const gas = BigInt(await rpc('eth_estimateGas', [one]));
+        // a coin that burns gas must not take the whole transaction down with it
+        if (gas > MAX_GAS) bad.push(p);
+        else if (gas <= room || !now.length) { now.push(p); room -= gas; } else later.push(p);
+        break;
+      } catch (e) {
+        if (refused(e)) { bad.push(p); break; }
+        if (i >= 2) throw new Error('The network does not answer. Nothing was sent. Press the button again.');
+        await new Promise(f => setTimeout(f, 700));
+      }
+    }
+  }
+  const ok = await send(3, { from: me, to: CONFIG.vault, value: '0x0', data: exitData(now.map(p => p.pool)) },
+    'Check in Rabby: a call to the vault ' + short(CONFIG.vault) + ' that sends all tokens to you. Then sign.', 'Done.');
+  if (!ok) return;
+  // the bot is locked now, but whoever holds its key still sets the price of the pools that stay behind
+  if (bad.length + later.length && !await send(3, { from: me, to: CONFIG.vault, value: '0x0', data: selector('freeze(address[])') + list([...bad, ...later].slice(0, 100).map(p => p.pool)) },
+    'One more: this stops trading in the pools that are still open. Sign it in Rabby.', 'Done.')) return;
+  const [left, pools] = [await balance(CONFIG.usdt, CONFIG.vault), await readPools()];
+  const inPools = pools.reduce((s, p) => s + p.usdt, 0n), rest = left + inPools;
+  if (later.length) say(3, 'Not everything is out yet: ' + usdt(rest) + ' and some coins are still inside. Press the button again.', 'bad');
+  else if (bad.length) say(3, 'Everything that can move is in your treasury wallet. Not moved: ' + bad.map(p => p.name).join(', ') + ', with ' + usdt(bad.reduce((s, p) => s + p.usdt, 0n)) + '. Its coin cannot be transferred at the moment. Tell the desk.', 'bad');
+  else if (rest >= 10n ** BigInt(CONFIG.usdtDecimals)) say(3, 'Not everything is out yet: ' + usdt(rest) + ' are still inside. Press the button again.', 'bad');
+  else say(3, 'Everything is in your treasury wallet. The bot is locked.', 'good');
+});
+const poolCall = (sig, doing, done) => step(3, async me => {
+  if (!await checkVault() || !codeGood) throw new Error('The contract at the vault address is not our vault. Nothing was sent.');
+  const data = sig === 'unfreeze()' ? selector(sig) : selector(sig) + list((await readPools()).sort((a, b) => a.usdt < b.usdt ? 1 : a.usdt > b.usdt ? -1 : 0).slice(0, 100).map(p => p.pool));
+  await send(3, { from: me, to: CONFIG.vault, value: '0x0', data }, doing, done);
+});
+
+// ---------- start ----------
+$('vaultAddr').textContent = CONFIG.vault || 'not set yet'; $('botAddr').textContent = CONFIG.operator || 'not set yet';
+$('gasAmount').textContent = CONFIG.gasAmount + ' BNB'; $('max').textContent = show(parseAmount(CONFIG.usdtMax, CONFIG.usdtDecimals), CONFIG.usdtDecimals, 0);
+$('amount').value = CONFIG.usdtDefault;
+for (const id of ['sendGas', 'sendUsdt']) $(id).dataset.label = $(id).textContent;
+$('connect').addEventListener('click', connect); $('sendGas').addEventListener('click', sendGas); $('sendUsdt').addEventListener('click', sendUsdt);
+$('exit').addEventListener('click', takeOut);
+$('freeze').addEventListener('click', poolCall('freeze(address[])', 'Check in Rabby: a call to the vault that locks the bot. Then sign.', 'The bot is locked and trading has stopped.'));
+$('unfreeze').addEventListener('click', poolCall('unfreeze()', 'Check in Rabby: a call to the vault that unlocks the bot. Then sign.', 'The bot may work again.'));
+if (keccak(new Uint8Array(0)) !== '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470' || !ready()) {
+  $('connect').hidden = true;
+  say(0, 'This page is not ready yet: the addresses of the bot and the vault are missing or do not fit together. Nothing can be sent from here.', 'bad');
+} else setInterval(() => { if (W && !busy && Date.now() - startedAt > 30000) refresh(); }, CONFIG.pollMs || 4000);
+</script>
+</body>
+</html>
