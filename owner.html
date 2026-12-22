@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.relay.link">
 <title>Owner signature</title>
 <!-- One owner job = one signature through our OwnerMulticall contract. The link picks the job: owner.html?p=arb-signers
-     Jobs and addresses are fixed in this file. No outside scripts or requests: everything goes through the browser wallet. -->
+     Jobs and addresses are fixed in this file. No outside scripts. Everything goes through the browser wallet, except the price
+     request to the bridge relay.link in jobs that first bring money from another network. -->
 <style>
   :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --line:#dfe3e8; --text:#14181f; --soft:#5c6673; --main:#1257d6; --good:#137a43; --bad:#b3261e; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --card:#171b22; --line:#2b323c; --text:#eef1f5; --soft:#9aa5b3; --main:#4d8dff; --good:#4cc38a; --bad:#ff8a80; } }
@@ -136,9 +137,103 @@ const PLANS = {
     "enough": "50000000000000000"
    }
   ]
+ },
+ "bnb-gas": {
+  "title": "Gas for the BNB Chain bot",
+  "button": "Start",
+  "net": "BNB Chain",
+  "chain": 56,
+  "sym": "BNB",
+  "scan": "https://bscscan.com",
+  "fee": "2000000000000000",
+  "why": "The nine signers of the bot pay every trade in BNB and are nearly empty. This page gives each of them 0.2 BNB. Two signatures: the first turns about 0.5 ETH of yours on Arbitrum into the missing BNB, in your own wallet; the second sends it to the signers.",
+  "after": "All done. The nine signers have gas for about a week.",
+  "bring": {
+   "chain": 42161,
+   "net": "Arbitrum One",
+   "sym": "ETH",
+   "scan": "https://arbiscan.io",
+   "to": "0x4cD00E387622C35bDDB9b4c962C136462338BC31",
+   "max": "650000000000000000"
+  },
+  "parts": [
+   {
+    "label": "0.2 BNB for signer 1",
+    "shown": "0xd5d641cbA44CDd9C8754ac6d4D9E936A8219Fcf0",
+    "to": "0xd5d641cbA44CDd9C8754ac6d4D9E936A8219Fcf0",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 2",
+    "shown": "0xC9dBEdf90aBcd8C46501C9FA2230a14b2c5dA4b1",
+    "to": "0xC9dBEdf90aBcd8C46501C9FA2230a14b2c5dA4b1",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 3",
+    "shown": "0x15a3A4F37B9866bF7Df61Eb2148Db3f7c5751100",
+    "to": "0x15a3A4F37B9866bF7Df61Eb2148Db3f7c5751100",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 4",
+    "shown": "0x31a32D5641f023CBDB1A89c01C234F4B87e11B81",
+    "to": "0x31a32D5641f023CBDB1A89c01C234F4B87e11B81",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 5",
+    "shown": "0xed1Ce30A3a213222c5e4A1b43Ed7bD2D5078b109",
+    "to": "0xed1Ce30A3a213222c5e4A1b43Ed7bD2D5078b109",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 6",
+    "shown": "0x93a2501077DcACb9B01Ba65A31Cb918e0BfDfE39",
+    "to": "0x93a2501077DcACb9B01Ba65A31Cb918e0BfDfE39",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 7",
+    "shown": "0xE966d261a63069c35D7887724744f9B637Dc7421",
+    "to": "0xE966d261a63069c35D7887724744f9B637Dc7421",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 8",
+    "shown": "0x047A9Ab867bD8E869f0be42CC9Bed8b2e7a8B309",
+    "to": "0x047A9Ab867bD8E869f0be42CC9Bed8b2e7a8B309",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   },
+   {
+    "label": "0.2 BNB for signer 9",
+    "shown": "0x2a4F9ab0CF6700FaA3C5ef9396425805e038fCd8",
+    "to": "0x2a4F9ab0CF6700FaA3C5ef9396425805e038fCd8",
+    "value": "200000000000000000",
+    "data": "0x",
+    "enough": "100000000000000000"
+   }
+  ]
  }
 };
 const OWNER = '0xf64C86a778B4A398a0e08565e2A77C91c88cE895', BATCH = '0x05827cf12EB3F5826488C47889FeC8Fb2F4cd89D';
+const ZERO = '0x0000000000000000000000000000000000000000';
 const $ = id => document.getElementById(id);
 function say(text, kind, link) {
   const p = $('msg'); p.textContent = text; p.className = kind || '';
@@ -156,7 +251,7 @@ function encode(calls) {
 }
 
 const key = new URLSearchParams(location.search).get('p') || '';
-const P = Object.hasOwn(PLANS, key) ? PLANS[key] : null, memo = 'owner-sent:' + key;
+const P = Object.hasOwn(PLANS, key) ? PLANS[key] : null, memo = 'owner-sent:' + key, memoB = 'owner-bring:' + key;
 const found = [];
 window.addEventListener('eip6963:announceProvider', e => { if (e.detail && e.detail.info && e.detail.provider) found.push(e.detail); });
 window.dispatchEvent(new Event('eip6963:requestProvider'));
@@ -171,7 +266,62 @@ async function state(p) {
   P.parts.forEach((x, i) => { const s = $('s' + i); s.textContent = done[i] ? 'done' : 'to do'; s.className = done[i] ? 'good' : ''; });
   return P.parts.filter((_, i) => !done[i]);
 }
-async function onChain(p) { return Number(await p.request({ method: 'eth_chainId' })) === P.chain; }
+async function onChain(p, c) { return Number(await p.request({ method: 'eth_chainId' })) === c; }
+async function goTo(p, c, net) {
+  if (await onChain(p, c)) return;
+  say('Rabby is asking you to switch to ' + net + '.');
+  await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x' + c.toString(16) }] });
+  if (!await onChain(p, c)) throw new Error('Rabby is not on ' + net + '. Switch it there and press the button again.');
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const holds = async (p, a) => BigInt(await p.request({ method: 'eth_getBalance', params: [a, 'latest'] }));
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+// The bridge (relay.link) may only take our own deposit: known contract, our address as depositor and receiver, capped price.
+function checked(q, amount, from) {
+  const B = P.bring, s = q && q.steps, d = (q && q.details) || {}, i = d.currencyIn || {}, o = d.currencyOut || {}, oc = o.currency || {};
+  const bad = m => { throw new Error('The bridge gave an unexpected answer (' + m + ').'); };
+  if (!Array.isArray(s) || s.length !== 1 || s[0].kind !== 'transaction' || (s[0].items || []).length !== 1) bad((q && q.message) || 'steps');
+  const t = s[0].items[0].data || {};
+  if (Number(t.chainId) !== B.chain) bad('network');
+  if (!same(t.to, B.to)) bad('address');
+  if (!/^0x49290c1c[0-9a-f]{128}$/i.test(t.data || '') || !same(t.data.slice(10, 74), word(from))) bad('call');
+  if (!same(d.sender, from) || !same(d.recipient, from)) bad('receiver');
+  if (Number(oc.chainId) !== P.chain || !same(oc.address, ZERO) || BigInt(o.amount || 0) < amount) bad('amount');
+  const value = BigInt(t.value || 0);
+  if (value <= 0n || value !== BigInt(i.amount || 0)) bad('price');
+  if (value > BigInt(B.max)) throw new Error('The bridge asks ' + show(value) + ' ' + B.sym + ', more than the limit of ' + show(BigInt(B.max)) + '.');
+  if (!(Number(o.amountUsd) > 0 && Number(i.amountUsd) <= Number(o.amountUsd) * 1.03 + 2)) bad('cost');
+  return { from, to: B.to, value: '0x' + value.toString(16), data: t.data };
+}
+async function bring(p, from, need) {
+  const B = P.bring, last = read(memoB), before = await holds(p, from);
+  if (!last || Date.now() - last.t > 30 * 60e3) {
+    const step = 10n ** 15n, amount = (need - before + step - 1n) / step * step;
+    say('Asking the bridge for a price for ' + show(amount) + ' ' + P.sym + '.');
+    const r = await fetch('https://api.relay.link/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+      user: from, recipient: from, originChainId: B.chain, destinationChainId: P.chain, originCurrency: ZERO, destinationCurrency: ZERO, amount: amount.toString(), tradeType: 'EXACT_OUTPUT' }) });
+    const tx = checked(await r.json(), amount, from), pay = BigInt(tx.value);
+    await goTo(p, B.chain, B.net);
+    const have = await holds(p, from);
+    if (have <= pay) throw new Error('This account holds only ' + show(have) + ' ' + B.sym + ' on ' + B.net + '. It needs a little more than ' + show(pay) + '.');
+    say('Testing the first transaction without sending it.');
+    try { await p.request({ method: 'eth_call', params: [tx, 'latest'] }); }
+    catch (e) { throw new Error('The network says the first transaction would fail (' + ((e && e.message) || 'no reason given').slice(0, 160) + ').'); }
+    say('Signature 1 of 2: ' + show(pay) + ' ' + B.sym + ' on ' + B.net + ' for ' + show(amount) + ' ' + P.sym + ' to your own wallet. Check in Rabby that it goes to ' + B.to.slice(0, 6) + '…' + B.to.slice(-4) + ', then sign.');
+    const h = await p.request({ method: 'eth_sendTransaction', params: [tx] });
+    keep(memoB, { t: Date.now(), h });
+    say('Signed. Waiting for ' + B.net + '.', '', B.scan + '/tx/' + h);
+    let done = null;
+    for (let i = 0; i < 60 && !done; i++) { await wait(2000); done = await receipt(p, h); }
+    if (done && Number(done.status) !== 1) { keep(memoB, null); throw new Error('The first transaction failed. Only its fee was spent.'); }
+  }
+  await goTo(p, P.chain, P.net);
+  const h = (read(memoB) || {}).h, link = h ? B.scan + '/tx/' + h : null;
+  say('Waiting for the ' + P.sym + ' to arrive. This usually takes a few seconds.', '', link);
+  for (let i = 0; i < 90; i++) { if (await holds(p, from) >= need) { keep(memoB, null); return; } await wait(2000); }
+  throw new Error('The ' + P.sym + ' has not arrived yet. Wait a few minutes, then press the button again: the page will not pay twice.');
+}
 async function receipt(p, h) { try { return await p.request({ method: 'eth_getTransactionReceipt', params: [h] }); } catch (_) { return null; } }
 
 async function sign() {
@@ -183,32 +333,29 @@ async function sign() {
     say('Rabby is asking you to connect.');
     const from = (await p.request({ method: 'eth_requestAccounts' }))[0];
     if (!same(from, OWNER)) throw new Error('This needs your owner account ' + OWNER + '. Pick it in Rabby for this page, then press the button again.');
-    if (!await onChain(p)) {
-      say('Rabby is asking you to switch to ' + P.net + '.');
-      await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x' + P.chain.toString(16) }] });
-      if (!await onChain(p)) throw new Error('Rabby is not on ' + P.net + '. Switch it there and press the button again.');
-    }
-    let last = null; try { last = JSON.parse(localStorage.getItem(memo)); } catch (_) {}
+    await goTo(p, P.chain, P.net);
+    const last = read(memo);
     if (last && Date.now() - last.t < 30 * 60e3 && !await receipt(p, last.h)) { $('go').disabled = false; return say('Your last transaction is still on its way. Wait a minute, then press again.', '', P.scan + '/tx/' + last.h); }
     say('Reading what is still to do.');
     const todo = await state(p);
     if (!todo.length) { $('go').textContent = 'Done'; return say(P.after, 'good'); }
-    const value = todo.reduce((s, x) => s + BigInt(x.value), 0n);
-    const have = BigInt(await p.request({ method: 'eth_getBalance', params: [from, 'latest'] }));
+    const value = todo.reduce((s, x) => s + BigInt(x.value), 0n), need = value + BigInt(P.fee || 0);
+    let have = await holds(p, from);
+    if (P.bring && have < need) { await bring(p, from, need); have = await holds(p, from); }
     $('pay').textContent = show(value) + ' ' + P.sym + ', this account holds ' + show(have) + ' ' + P.sym;
     if (have <= value) throw new Error('This account holds only ' + show(have) + ' ' + P.sym + ' on ' + P.net + '. It needs a little more than ' + show(value) + '.');
     const tx = { from, to: BATCH, value: '0x' + value.toString(16), data: encode(todo) };
     say('Testing the transaction without sending it.');
     try { await p.request({ method: 'eth_call', params: [tx, 'latest'] }); }
     catch (e) { throw new Error('The network says this would fail (' + ((e && e.message) || 'no reason given').slice(0, 160) + ').'); }
-    say('The test passed. Check in Rabby that it goes to ' + BATCH.slice(0, 6) + '…' + BATCH.slice(-4) + ' with ' + show(value) + ' ' + P.sym + ', then sign.');
+    say((P.bring ? 'Last signature. ' : '') + 'The test passed. Check in Rabby that it goes to ' + BATCH.slice(0, 6) + '…' + BATCH.slice(-4) + ' with ' + show(value) + ' ' + P.sym + ', then sign.');
     hash = await p.request({ method: 'eth_sendTransaction', params: [tx] });
-    try { localStorage.setItem(memo, JSON.stringify({ t: Date.now(), h: hash })); } catch (_) {}
+    keep(memo, { t: Date.now(), h: hash });
     $('go').textContent = 'Signed';
     const link = P.scan + '/tx/' + hash;
     say('Signed. Waiting for the network.', '', link);
     for (let i = 0; i < 100; i++) {
-      await new Promise(r => setTimeout(r, 3000));
+      await wait(3000);
       const r = await receipt(p, hash);
       if (!r) continue;
       if (Number(r.status) !== 1) { $('go').textContent = P.button; $('go').disabled = false; return say('The transaction failed. Only the fee was spent.', 'bad', link); }
@@ -217,7 +364,7 @@ async function sign() {
     }
     say('Still waiting after several minutes. Check it here:', '', link);
   } catch (e) {
-    say(e && e.code === 4001 ? 'You declined it in Rabby. Nothing was sent.' : ((e && e.message) || 'Something went wrong.') + (hash ? '' : ' Nothing was sent.'), 'bad');
+    say(e && e.code === 4001 ? 'You declined it in Rabby. Nothing was sent.' : ((e && e.message) || 'Something went wrong.') + (hash || (e && /first transaction failed|not arrived/.test(e.message)) ? '' : ' Nothing was sent.'), 'bad');
     if (!hash) $('go').disabled = false;
   }
 }
