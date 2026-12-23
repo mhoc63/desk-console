@@ -34,7 +34,7 @@
 <body>
 <main>
   <h1>Take everything back</h1>
-  <p>The bot on BNB Chain works in its own trading pools with USDT that your vault has lent. This page shows what is out now. One signature brings it back.</p>
+  <p>The bot on BNB Chain works in its own trading pools with USDT that your vault has lent. This page shows what is out now. Usually one signature brings it back.</p>
   <h2>Out now</h2>
   <p id="sum">Not read yet.</p>
   <ul id="pools"></ul>
@@ -71,8 +71,8 @@
     <h2>After you took everything back</h2>
     <ul class="facts">
       <li>The coins are in your wallet. You can sell them there, whenever you want.</li>
-      <li>"Lent by the vault" can still show a number: what the coins had cost, and any loss. It is only a number in the books. Nobody has to pay it and nothing else depends on it. If the bot starts again, it can borrow that much less.</li>
-      <li>If somebody stole the key of the bot, one more thing is needed. The separate gas refill job, if you signed it, still sends BNB to the bot. This page does not stop it. Tell me and I will prepare that signature.</li>
+      <li>"Lent by the vault" can still show a number: what the coins had cost, and any loss. It is only a number in the books and nobody has to pay it, but the bot can borrow that much less. Tell me when you have sold the coins. The USDT you got for them can bring this number down.</li>
+      <li>If somebody stole the key of the bot, do not let the bot work again on this page. The stolen key would then work again too. Tell me at once. I will prepare the signature that shuts it out for good, and stop the separate gas refill job that still sends BNB to it.</li>
     </ul>
   </section>
 </main>
@@ -167,6 +167,7 @@ let busy = false, now = null, none = false; // `now`: what was read last; `none`
 const told = new Set(), distrust = new Set(); // pools that cannot be emptied: said so already / failed although the test had passed
 const lies = new Set(); // coins that still claim a balance after the contract has sent all of it
 let most = Infinity; // pools in one transaction, less after a failure
+const once = new Set(); // pools whose own transaction failed once: they get a second try with more gas
 /** Reads everything that is out and shows it. */
 async function state(p, tag = 'latest') {
   none = (await ask(p, 'eth_getCode', [JOB.contract, 'latest'])).length <= 2;
@@ -226,17 +227,17 @@ function show() {
     if (value) $('note').textContent = 'The value of the coins is only a rough number. It uses the last price of the bot' + (old > 5 ? ', which is ' + (old < 120 ? plural(old, 'minute') : plural(Math.floor(old / 60), 'hour')) + ' old.' : '.');
     $('owed').textContent = fmt(now.owed) + ' USDT'; $('cap').textContent = fmt(now.cap) + ' USDT'; $('inside').textContent = fmt(now.vault) + ' USDT';
     $('bot').textContent = now.frozen ? 'locked' : 'allowed to work';
-  } else if (none) { $('sum').textContent = 'The contract does not exist yet. Nothing is out.'; for (const id of ['owed', 'cap', 'inside', 'bot']) $(id).textContent = '-'; }
+  } else if (none) { $('sum').textContent = 'The network does not find the contract. If you have signed it already, read again in a minute.'; for (const id of ['owed', 'cap', 'inside', 'bot']) $(id).textContent = '-'; }
   buttons();
 }
 function buttons() {
   const back = mode() === 'unfreeze', rest = now ? now.pools.filter(x => x.full && !stuck(x)).length : 0;
   $('see').disabled = busy; $('see').textContent = now || none ? 'Read again' : 'Show what is out now';
   $('go').disabled = busy || none || !!(now && !now.out);
-  $('go').textContent = none || now && !now.out ? 'Nothing to take back' : now && now.pools.some(x => x.full && stuck(x)) && rest ? 'Take back the other ' + (rest === 1 ? 'pool' : rest + ' pools') : 'Take everything back';
+  $('go').textContent = now && !now.out ? 'Nothing to take back' : now && now.pools.some(x => x.full && stuck(x)) && rest ? 'Take back the other ' + (rest === 1 ? 'pool' : rest + ' pools') : 'Take everything back';
   $('hold').disabled = busy || none; $('hold').textContent = back ? 'Let the bot work again' : 'Only stop trading';
   $('holdHead').textContent = back ? 'Trading is stopped' : 'Or only stop trading';
-  $('holdText').textContent = back ? 'The bot is locked and no pool with money trades. You can let the bot work again. Its pools stay closed until I open them, so tell me when you have done it. Do this only if you are sure that nobody else has the key of the bot.'
+  $('holdText').textContent = back ? 'The bot is locked and no pool with money trades. You can let the bot work again. ' + (now.pools.some(x => x.open) ? 'It can then borrow from the vault and trade again by itself after some minutes, so tell me before you do it.' : 'Its pools stay closed until I open them, so tell me when you have done it.') + ' Do this only if you are sure that nobody else has the key of the bot.'
     : 'This closes all pools and locks the bot. The money stays in the pools. You can take it back later, or let the bot work again.';
 }
 const stuck = x => told.has(x.at) || distrust.has(x.at);
@@ -278,7 +279,7 @@ async function waiting(p) {
 
 /** Finds the transaction that works now: with all pools if possible, else without the ones that cannot be emptied (or closed), and not more than fits. */
 async function plan(p, what) {
-  const tx = calls => ({ from: JOB.owner, to: JOB.batch, value: '0x0', data: encode(calls) });
+  const tx = calls => ({ from: JOB.owner, to: JOB.batch, value: '0x0', data: encode(calls), chainId: hex(JOB.chain) });
   const sig = what === 'exit' ? 'exit(address[])' : 'freeze(address[])', money = x => useful(x) ? 1n + (x.usdt || 0n) + (x.worth || 0n) : 0n;
   if (what === 'unfreeze') { const t = tx([call(JOB.contract, 'unfreeze()')]); return { tx: t, gas: Number(await ask(p, 'eth_estimateGas', [t]).catch(e => { throw new Error(reason(e)); })), set: [], bad: [] }; }
   const all = [...now.pools].sort((a, b) => money(a) < money(b) ? 1 : money(a) > money(b) ? -1 : 0);
@@ -325,8 +326,8 @@ function result(what, tell, link, r) {
     tell(got + (more ? plural(more, 'pool') + ' still ' + (more === 1 ? 'holds' : 'hold') + ' money. Press the button again to take that back too.'
       : held.length ? 'Still out: the pool of ' + names(held.map(x => x.about.name)) + '. It cannot be emptied now. ' + (held.some(x => x.open) ? '' : 'It is closed. ') + 'Try again later or tell me.' : 'A little is still in the contract. Press the button again to take that back too.'), more ? 'bad' : '', link);
   } else if (what === 'exit') tell(got + 'Everything is back. Nothing is out any more.', 'good', link);
-  else if (what === 'freeze') mode() === 'unfreeze' ? tell('Trading is stopped and the bot is locked. The money is still in the pools.', 'good', link) : tell('The bot is locked, but the pool of ' + names(left.filter(x => x.open).map(x => x.about.name)) + ' still trades. Press the button again, or take everything back.', 'bad', link);
-  else now.frozen ? tell('The bot is still locked. Press the button again.', 'bad', link) : tell('The bot may work again. Its pools are still closed. Tell me and I will open them.', 'good', link);
+  else if (what === 'freeze') mode() === 'unfreeze' ? tell('Trading is stopped and the bot is locked.' + (now.pools.some(x => x.full) ? ' The money is still in the pools.' : ''), 'good', link) : tell('The bot is locked, but the pool of ' + names(left.filter(x => x.open).map(x => x.about.name)) + ' still trades. Press the button again, or take everything back.', 'bad', link);
+  else now.frozen ? tell('The bot is still locked. Press the button again.', 'bad', link) : tell('The bot may work again. ' + (now.pools.some(x => x.open) ? 'It can borrow and trade again by itself after some minutes. Tell me that you have done it.' : 'Its pools are still closed. Tell me and I will open them.'), 'good', link);
 }
 
 async function act(what) {
@@ -341,7 +342,7 @@ async function act(what) {
     if (last) { tell('Your last transaction is still on its way. Wait a minute, then press again.', '', last.h ? scan(last.h) : null); return; }
     tell('Reading what is out now.');
     await state(p);
-    if (none) { tell('The contract does not exist yet. There is nothing to do.'); return; }
+    if (none) { tell('The network does not find the contract. If you have signed it already, press the button again in a minute.', 'bad'); return; }
     if (what === 'exit' && !now.out) { tell('Nothing is out. There is nothing to take back.', 'good'); return; }
     if (what !== 'exit' && mode() !== what) { tell(what === 'freeze' ? 'Trading is stopped already.' : 'The bot is not stopped now. Look again at what is out.', 'good'); return; }
     tell('Testing the transaction without sending it.');
@@ -350,12 +351,12 @@ async function act(what) {
     const others = job.set.some(matters) || what === 'exit' && now.loose > 0n;
     if (what === 'exit') stay.forEach(x => told.add(x.at));
     if (what === 'exit' && stay.length && !others) {
-      tell('The pool of ' + who + ' cannot be emptied now. Probably its coin blocks transfers. Nothing else is out. ' + (mode() === 'freeze' ? 'Use the button below to stop trading in it.' : 'It is closed. Try again later or tell me.') + ' Nothing was sent.', 'bad'); return;
+      tell('The pool of ' + who + ' cannot be emptied now. Probably its coin blocks transfers. ' + (now.coins.some(k => k.waiting > 0n) ? '' : 'Nothing else is out. ') + (mode() === 'freeze' ? 'Use the button below to stop trading in it.' : 'It is closed. Try again later or tell me.') + ' Nothing was sent.', 'bad'); return;
     }
     if (what === 'exit' && fresh) {
       tell('The pool of ' + who + ' cannot be emptied now. Probably its coin blocks transfers. The rest can come back. Press the button again: it takes back the rest and closes the pool of ' + who + '. Nothing was sent.', 'bad'); return;
     }
-    const gas = Math.min(MAX_GAS, Math.ceil(job.gas * 1.5)), tx = { ...job.tx, gas: hex(gas) };
+    const gas = Math.min(MAX_GAS, Math.ceil(job.gas * (job.set.some(x => once.has(x.at)) ? 3 : 1.5))), tx = { ...job.tx, gas: hex(gas) };
     const fee = BigInt(await ask(p, 'eth_gasPrice')) * BigInt(gas), have = BigInt(await ask(p, 'eth_getBalance', [JOB.owner, 'latest']));
     if (have < fee) throw new Error('This account has ' + fmt(have, 18, 6) + ' BNB on BNB Chain. The fee can be up to ' + fmt(fee, 18, 6) + ' BNB. Send it a little BNB first.');
     try { await ask(p, 'eth_call', [tx, 'latest']); } catch (e) { throw new Error(reason(e)); }
@@ -371,10 +372,12 @@ async function act(what) {
     if (!r) { tell('Still waiting after several minutes. Check it here:', '', scan(hash)); return; }
     if (r === 'gone') { await state(p); result(what, (s, k) => tell('I cannot find this transaction any more. Maybe it was sped up or cancelled in Rabby. ' + s, k)); return; }
     if (Number(r.status) !== 1) {
-      // it fails only in reality: next time half as many pools, and a single one that fails is left out
-      const fewer = what === 'exit' && job.set.length > 1;
-      if (fewer) most = job.set.length >> 1; else if (what === 'exit') job.set.forEach(x => distrust.add(x.at));
-      tell('The transaction failed. Only the fee was spent. Press the button again' + (fewer ? ': then I try fewer pools at once.' : '.'), 'bad', scan(hash)); return;
+      // it fails only in reality: next time half as many pools. A single one gets a second try, then it is left out and the others go together again
+      const fewer = what === 'exit' && job.set.length > 1, out = what === 'exit' && !fewer && job.set.some(x => once.has(x.at));
+      if (fewer) most = job.set.length >> 1; else if (what === 'exit') job.set.forEach(x => (out ? distrust : once).add(x.at));
+      if (out) most = Infinity;
+      tell('The transaction failed. Only the fee was spent. ' + (out ? 'From now on I leave out the pool of ' + names(job.set.map(x => x.about.name)) + '. To try it once more, reload this page, or tell me.'
+        : 'Press the button again' + (fewer ? ': then I try fewer pools at once.' : '.')), 'bad', scan(hash)); return;
     }
     await settled(p, r);
     const lie = what === 'exit' ? now.pools.filter(x => x.about.waiting > 0n && job.set.some(y => y.at === x.at)) : [];
