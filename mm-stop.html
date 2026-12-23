@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Take everything back, BNB Chain</title>
+<!-- Shows what the contract of mm-adapter.html has out now, and brings it back with one signature through our OwnerMulticall
+     contract. The addresses are fixed in this file, everything else is read from the chain through the browser wallet.
+     No outside scripts and no outside requests. -->
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --line:#dfe3e8; --text:#14181f; --soft:#5c6673; --main:#1257d6; --good:#137a43; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --card:#171b22; --line:#2b323c; --text:#eef1f5; --soft:#9aa5b3; --main:#4d8dff; --good:#4cc38a; --bad:#ff8a80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:620px; margin:6vh auto; padding:28px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  h1 { margin:0 0 12px; font-size:26px; line-height:1.25; } h2 { margin:0 0 8px; font-size:19px; line-height:1.3; }
+  p { margin:0 0 16px; } .facts { margin:0 0 20px; padding-left:20px; } .facts li { margin:0 0 6px; }
+  #sum { font-weight:600; } #note { color:var(--soft); } #note:empty { display:none; }
+  #pools { list-style:none; margin:0 0 16px; padding:0; border-top:1px solid var(--line); } #pools:empty { display:none; }
+  #pools li { display:grid; grid-template-columns:1fr auto; gap:0 16px; padding:9px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  #pools b { font-weight:600; color:var(--soft); } #pools code { grid-column:1 / -1; color:var(--soft); }
+  dl { margin:0 0 20px; display:grid; grid-template-columns:auto 1fr; gap:8px 20px; }
+  dt { color:var(--soft); } dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+  code { font:13px/1.5 ui-monospace, monospace; overflow-wrap:anywhere; }
+  section { margin-top:32px; padding-top:24px; border-top:1px solid var(--line); }
+  button { width:100%; padding:14px; font:600 17px/1.2 system-ui, sans-serif; color:#fff; background:var(--main); border:1px solid var(--main); border-radius:8px; cursor:pointer; }
+  button.quiet { width:auto; padding:10px 16px; font-size:15px; color:var(--main); background:transparent; }
+  button:disabled { opacity:.55; cursor:default; }
+  button:focus-visible, a:focus-visible { outline:3px solid var(--text); outline-offset:2px; }
+  .msg { margin:18px 0 0; min-height:1.5em; overflow-wrap:anywhere; } .good { color:var(--good); } .bad { color:var(--bad); } a { color:var(--main); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Take everything back</h1>
+  <p>The bot on BNB Chain works in its own trading pools with USDT that your vault has lent. This page shows what is out now. One signature brings it back.</p>
+  <h2>Out now</h2>
+  <p id="sum">Not read yet.</p>
+  <ul id="pools"></ul>
+  <p id="note"></p>
+  <dl>
+    <dt>Lent by the vault</dt><dd id="owed">not read yet</dd>
+    <dt>Limit</dt><dd id="cap">not read yet</dd>
+    <dt>In the vault now</dt><dd id="inside">not read yet</dd>
+    <dt>The bot</dt><dd id="bot">not read yet</dd>
+  </dl>
+  <button id="see" class="quiet" type="button">Show what is out now</button>
+  <section>
+    <h2>Take everything back</h2>
+    <ul class="facts">
+      <li>All USDT in the pools goes to your vault.</li>
+      <li>All coins in the pools go to your own wallet.</li>
+      <li>The bot is locked. It cannot take money out of the vault again until you allow it.</li>
+      <li>You send no BNB. You only pay the network fee.</li>
+    </ul>
+    <dl>
+      <dt>Sign with</dt><dd><code id="who"></code></dd>
+      <dt>Network</dt><dd>BNB Chain</dd>
+    </dl>
+    <button id="go" type="button">Take everything back</button>
+    <p id="msg" class="msg" role="status"></p>
+  </section>
+  <section>
+    <h2 id="holdHead">Or only stop trading</h2>
+    <p id="holdText"></p>
+    <button id="hold" class="quiet" type="button"></button>
+    <p id="msg2" class="msg" role="status"></p>
+  </section>
+  <section>
+    <h2>After you took everything back</h2>
+    <ul class="facts">
+      <li>The coins are in your wallet. You can sell them there, whenever you want.</li>
+      <li>"Lent by the vault" can still show a number: what the coins had cost, and any loss. It is only a number in the books. Nobody has to pay it and nothing else depends on it. If the bot starts again, it can borrow that much less.</li>
+      <li>If somebody stole the key of the bot, one more thing is needed. The separate gas refill job, if you signed it, still sends BNB to the bot. This page does not stop it. Tell me and I will prepare that signature.</li>
+    </ul>
+  </section>
+</main>
+<script>
+'use strict';
+const JOB = {
+  chain: 56,
+  owner: '0xf64C86a778B4A398a0e08565e2A77C91c88cE895',
+  batch: '0x05827cf12EB3F5826488C47889FeC8Fb2F4cd89D',
+  vault: '0x79CfF7a8923e897ca52d44cBB76e2e67e78F9297',
+  contract: '0x9728af5D4977b3211b169735023bc0b7fa7c45Ac',
+  usdt: '0x55d398326f99059fF775485246999027B3197955',
+  oracle: '0xE844701934D9C6085B292e428F41b911cC0b3872',
+};
+const SEL = {
+  'pools()': '0xc5c51dca', 'owed()': '0xc87d6779', 'cap()': '0x355274ea', 'frozen()': '0x054f7d9c', 'position(address)': '0xb7648fb9',
+  'exit(address[])': '0xf6670bd6', 'freeze(address[])': '0x1d38fcda', 'unfreeze()': '0x6a28f000',
+  'getImmutables()': '0xbcdb4dad', 'extsload(bytes32)': '0x1e2eaeaf', 'offchainFeedId()': '0x23e6ff04', 'getOracleData(bytes32)': '0xb5e4b813',
+  'symbol()': '0x95d89b41', 'decimals()': '0x313ce567', 'balanceOf(address)': '0x70a08231',
+};
+const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+const MAX_GAS = 16777216, ROOM = 11000000; // the network's limit for one transaction, and what we plan for: 50% is added on top
+const $ = id => document.getElementById(id);
+function say(text, kind, link, where = 'msg') {
+  const p = $(where); p.textContent = text; p.className = 'msg ' + (kind || '');
+  if (link) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'See the transaction'; p.append(' ', a); }
+}
+const say2 = (text, kind, link) => say(text, kind, link, 'msg2');
+const scan = h => 'https://bscscan.com/tx/' + h;
+/** An amount with at most `k` decimals, rounded down. */
+function fmt(v, d = 18, k = 2) {
+  const s = (v * 10n ** BigInt(k) / 10n ** BigInt(d)).toString().padStart(k + 1, '0');
+  if (v && !Number(s)) return 'less than 0.' + '1'.padStart(k, '0');
+  return (s.slice(0, -k).replace(/\B(?=(\d{3})+$)/g, ',') + '.' + s.slice(-k)).replace(/\.0+$/, '');
+}
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const hex = x => '0x' + BigInt(x).toString(16);
+const word = x => BigInt(x).toString(16).padStart(64, '0');
+const short = a => a.slice(0, 6) + '…' + a.slice(-4);
+const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+const names = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const call = (to, sig, ...args) => [to, SEL[sig] + args.map(word).join('')];
+const callList = (sig, pools) => [JOB.contract, SEL[sig] + word(32) + word(pools.length) + pools.map(x => word(x.at)).join('')];
+// OwnerMulticall.exec((address target, uint256 value, bytes data)[]) returns (bytes[])
+function encode(calls) {
+  const t = calls.map(([to, data]) => { const d = data.slice(2), n = d.length / 2; return word(to) + word(0) + word(96) + word(n) + d.padEnd(Math.ceil(n / 32) * 64, '0'); });
+  let off = 32 * calls.length;
+  const heads = t.map(x => { const h = word(off); off += x.length / 2; return h; });
+  return '0x5c3e9760' + word(32) + word(calls.length) + heads.join('') + t.join('');
+}
+/** Word `i` of an answer, or null when the answer is missing or too short. */
+const w = (r, i = 0) => r && r.length >= 66 + 64 * i ? BigInt('0x' + r.slice(2 + 64 * i, 66 + 64 * i)) : null;
+function answers(r) {
+  return Array.from({ length: Number(w(r, 1)) }, (_, i) => { const o = 2 + Number(w(r, 2 + i)) / 32, at = 66 + 64 * o; return '0x' + r.slice(at, at + 2 * Number(w(r, o))); });
+}
+/** A coin's own name. Anybody can choose any name, so only letters, digits and a few signs stay. */
+function label(r, at) {
+  let h = '';
+  if (r && r.length === 66) h = r.slice(2);
+  else if (w(r) === 32n && w(r, 1) < 200n) h = r.slice(130, 130 + 2 * Number(w(r, 1)));
+  const s = new TextDecoder().decode(new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)))).replace(/[^\p{L}\p{N}$._-]/gu, '').slice(0, 14);
+  return s || short(at);
+}
+const memo = 'mm-stop-sent:' + JOB.contract;
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const found = [];
+window.addEventListener('eip6963:announceProvider', e => { if (e.detail && e.detail.info && e.detail.provider) found.push(e.detail); });
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+function wallet() {
+  const rabby = found.find(x => x.info.rdns === 'io.rabby' || /rabby/i.test(x.info.name || ''));
+  return (rabby && rabby.provider) || window.ethereum || (found[0] && found[0].provider) || null;
+}
+const ask = (p, method, params = []) => p.request({ method, params });
+const receipt = async (p, h) => { try { return await ask(p, 'eth_getTransactionReceipt', [h]); } catch (_) { return null; } };
+const count = async (p, tag) => Number(await ask(p, 'eth_getTransactionCount', [JOB.owner, tag]));
+const onChain = async p => Number(await ask(p, 'eth_chainId')) === JOB.chain;
+/** Many calls in one request, tried out as if the owner's contract made them. Nothing is sent. A call that fails gives null and spoils no other. */
+async function many(p, calls, tag = 'latest') {
+  if (!calls.length) return [];
+  try { return answers(await ask(p, 'eth_call', [{ from: JOB.owner, to: JOB.batch, data: encode(calls) }, tag])); }
+  catch (_) {
+    if (calls.length === 1) return [null];
+    const h = calls.length >> 1;
+    return (await Promise.all([many(p, calls.slice(0, h), tag), many(p, calls.slice(h), tag)])).flat();
+  }
+}
+
+let busy = false, now = null, none = false; // `now`: what was read last; `none`: the contract does not exist
+const told = new Set(), distrust = new Set(); // pools that cannot be emptied: said so already / failed although the test had passed
+const lies = new Set(); // coins that still claim a balance after the contract has sent all of it
+let most = Infinity; // pools in one transaction, less after a failure
+/** Reads everything that is out and shows it. */
+async function state(p, tag = 'latest') {
+  none = (await ask(p, 'eth_getCode', [JOB.contract, 'latest'])).length <= 2;
+  if (none) { now = null; show(); return; }
+  const [list, owed, cap, frozen, loose, vault] = await many(p, [call(JOB.contract, 'pools()'), call(JOB.contract, 'owed()'), call(JOB.contract, 'cap()'), call(JOB.contract, 'frozen()'),
+    call(JOB.usdt, 'balanceOf(address)', JOB.contract), call(JOB.usdt, 'balanceOf(address)', JOB.vault)], tag);
+  if ([list, owed, cap, frozen, loose, vault].some(x => w(x) === null)) throw new Error('The network did not answer.');
+  const at = Array.from({ length: Number(w(list, 1)) }, (_, i) => '0x' + word(w(list, 2 + i)).slice(24));
+  // of each pool: our position; the coin and its scale; is it open; the money inside; its price source
+  const r = await many(p, at.flatMap(x => [call(JOB.contract, 'position(address)', x), call(x, 'getImmutables()'), ...[0, 1, 3].map(i => call(x, 'extsload(bytes32)', i))]), tag);
+  const pools = at.map((x, i) => {
+    const [mine, fixed, s0, s1, s3] = r.slice(5 * i, 5 * i + 5), known = fixed && s1;
+    return { at: x, coin: fixed ? '0x' + word(w(fixed, 1)).slice(24) : null, source: s3 ? '0x' + word(w(s3)).slice(24) : null,
+      full: !mine || w(mine, 1 + Number(w(mine, 1)) / 32) !== 0n, open: !s0 || (w(s0) & 255n) === 0n,
+      // nobody else can own a part of these pools, so what is inside is ours
+      usdt: known ? (w(s1) >> 128n) / w(fixed, 4) : null, amount: known ? (w(s1) & (1n << 128n) - 1n) / w(fixed, 3) : null };
+  });
+  const coins = [...new Set(pools.map(x => x.coin).filter(Boolean))];
+  const c = await many(p, [...coins.flatMap(x => [call(x, 'symbol()'), call(x, 'decimals()'), call(x, 'balanceOf(address)', JOB.contract)]), ...pools.map(x => call(x.source || JOB.oracle, 'offchainFeedId()'))], tag);
+  const prices = await many(p, pools.map((_, i) => call(JOB.oracle, 'getOracleData(bytes32)', w(c[3 * coins.length + i]) || 0n)), tag);
+  const about = new Map(coins.map((x, i) => { const d = w(c[3 * i + 1]); return [x, { name: label(c[3 * i], x), decimals: d !== null && d <= 40n ? Number(d) : null, waiting: !lies.has(x) && w(c[3 * i + 2]) || 0n, price: null, time: 0 }]; }));
+  pools.forEach((x, i) => {
+    const k = about.get(x.coin), price = w(prices[i]), time = Number(w(prices[i], 3) || 0n);
+    if (k && price && time > k.time) { k.price = price; k.time = time; }
+  });
+  for (const x of pools) { x.about = about.get(x.coin) || { name: 'pool ' + short(x.at), decimals: null, waiting: 0n, price: null }; x.worth = worth(x.amount, x.about); }
+  now = { pools, coins: [...about.values()], owed: w(owed), cap: w(cap), frozen: w(frozen) === 1n, loose: w(loose), vault: w(vault) };
+  now.out = now.loose > 0n || pools.some(x => x.full) || now.coins.some(x => x.waiting > 0n);
+  show();
+}
+/** Coins in USDT at the bot's last price, or null. */
+const worth = (n, k) => n === 0n ? 0n : n === null || k.price === null || k.decimals === null ? null : n * k.price * 10n ** 10n / 10n ** BigInt(k.decimals);
+const coinText = (n, k) => k.decimals === null ? 'some ' + k.name : fmt(n, k.decimals, n < 10n ** BigInt(k.decimals) ? 6 : 2) + ' ' + k.name;
+/** Something of ours is in this pool, or its coin waits in the contract. */
+const useful = x => x.full || x.about.waiting > 0n;
+/** What the second button does now: the way back is only offered when nothing trades any more. */
+const mode = () => now && now.frozen && !now.pools.some(x => x.full && x.open) ? 'unfreeze' : 'freeze';
+
+function show() {
+  $('pools').textContent = ''; $('note').textContent = '';
+  if (now) {
+    const full = now.pools.filter(x => x.full), waiting = now.coins.filter(x => x.waiting > 0n);
+    const sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0n), 0n);
+    const value = sum(full, x => x.worth) + sum(waiting, k => worth(k.waiting, k));
+    const some = full.some(x => x.amount !== 0n) || waiting.length > 0, all = !full.some(x => x.worth === null) && !waiting.some(k => worth(k.waiting, k) === null);
+    const extra = waiting.length || now.loose, money = fmt(sum(full, x => x.usdt) + now.loose) + ' USDT' + (!some ? '' : value ? ' and coins worth about ' + fmt(value) + ' USDT' : ' and coins') + (all ? '' : ' (not all values are known)');
+    $('sum').textContent = (!now.pools.length && !now.out ? 'The bot has made no pool yet. Nothing is out.' : !now.out ? 'Nothing is out. No pool holds money.'
+      : full.length ? plural(full.length, 'pool') + (extra ? ' and the contract hold ' : full.length === 1 ? ' holds ' : ' hold ') + money + '.' : 'The pools are empty. ' + money + ' wait in the contract.')
+      + (now.out ? ' The vault has lent ' + fmt(now.owed) + ' USDT.' : now.owed ? ' The books of the vault still show ' + fmt(now.owed) + ' USDT as lent, see the end of this page.' : '');
+    const row = (a, b, c) => { const li = document.createElement('li'); [['span', a], ['b', b], ['code', c]].forEach(([t, s]) => { const e = document.createElement(t); e.textContent = s; li.append(e); }); $('pools').append(li); };
+    for (const x of full.slice(0, 40)) row(x.usdt === null ? x.about.name + ': could not be read' : fmt(x.usdt) + ' USDT' + (x.amount ? ' + ' + coinText(x.amount, x.about) : '') + (x.worth ? ' (about ' + fmt(x.worth) + ' USDT)' : ''),
+      x.about.name + (x.open ? ', trading' : ', closed'), x.at);
+    if (full.length > 40) row('and ' + (full.length - 40) + ' more pools', '', '');
+    for (const k of waiting) row(coinText(k.waiting, k), 'waiting in the contract', JOB.contract);
+    if (now.loose) row(fmt(now.loose) + ' USDT', 'waiting in the contract', JOB.contract);
+    const old = Math.floor((Date.now() - Math.min(...[...full.filter(x => x.amount).map(x => x.about), ...waiting].filter(k => k.price !== null).map(k => k.time))) / 60e3);
+    if (value) $('note').textContent = 'The value of the coins is only a rough number. It uses the last price of the bot' + (old > 5 ? ', which is ' + (old < 120 ? plural(old, 'minute') : plural(Math.floor(old / 60), 'hour')) + ' old.' : '.');
+    $('owed').textContent = fmt(now.owed) + ' USDT'; $('cap').textContent = fmt(now.cap) + ' USDT'; $('inside').textContent = fmt(now.vault) + ' USDT';
+    $('bot').textContent = now.frozen ? 'locked' : 'allowed to work';
+  } else if (none) { $('sum').textContent = 'The contract does not exist yet. Nothing is out.'; for (const id of ['owed', 'cap', 'inside', 'bot']) $(id).textContent = '-'; }
+  buttons();
+}
+function buttons() {
+  const back = mode() === 'unfreeze', rest = now ? now.pools.filter(x => x.full && !stuck(x)).length : 0;
+  $('see').disabled = busy; $('see').textContent = now || none ? 'Read again' : 'Show what is out now';
+  $('go').disabled = busy || none || !!(now && !now.out);
+  $('go').textContent = none || now && !now.out ? 'Nothing to take back' : now && now.pools.some(x => x.full && stuck(x)) && rest ? 'Take back the other ' + (rest === 1 ? 'pool' : rest + ' pools') : 'Take everything back';
+  $('hold').disabled = busy || none; $('hold').textContent = back ? 'Let the bot work again' : 'Only stop trading';
+  $('holdHead').textContent = back ? 'Trading is stopped' : 'Or only stop trading';
+  $('holdText').textContent = back ? 'The bot is locked and no pool with money trades. You can let the bot work again. Then it opens its pools itself. Do this only if you are sure that nobody else has the key of the bot.'
+    : 'This closes all pools and locks the bot. The money stays in the pools. You can take it back later, or let the bot work again.';
+}
+const stuck = x => told.has(x.at) || distrust.has(x.at);
+
+/** The right account on the right network, or an error in plain words. */
+async function connect(p, tell) {
+  tell('Rabby is asking you to connect.');
+  const from = (await ask(p, 'eth_requestAccounts'))[0];
+  if (!same(from, JOB.owner)) throw new Error('This needs your owner account ' + JOB.owner + '. Pick it in Rabby for this page, then press the button again.');
+  if (!await onChain(p)) {
+    tell('Rabby is asking you to switch to BNB Chain.');
+    await ask(p, 'wallet_switchEthereumChain', [{ chainId: hex(JOB.chain) }]);
+    if (!await onChain(p)) throw new Error('Rabby is not on BNB Chain. Switch it there and press the button again.');
+  }
+  return from;
+}
+/** The account or the network may have been changed while the page was testing. */
+async function still(p) {
+  if (!same((await ask(p, 'eth_accounts'))[0], JOB.owner) || !await onChain(p)) throw new Error('The account or the network in Rabby has changed. Press the button again.');
+}
+const reason = e => 'The network says this would fail (' + ((e && e.message) || 'no reason given').slice(0, 160) + ').';
+const oops = (e, hash, asked) => e && e.code === 4001 ? 'You declined it in Rabby. Nothing was sent.' : ((e && e.message) || 'Something went wrong.') + (hash ? ' The transaction is already sent: do not sign it again, reload this page to see the result.' : asked ? ' Look in Rabby whether it was sent before you press the button again.' : ' Nothing was sent.');
+/** The receipt; 'gone' if the wallet's counter moved on without it (sped up or cancelled in Rabby); null after five minutes. */
+async function mined(p, hash, n) {
+  for (let i = 0; i < 200; i++) {
+    await wait(JOB.poll || 1500);
+    const moved = await count(p, 'latest').catch(() => 0) > n, r = await receipt(p, hash);
+    if (r) return r;
+    if (moved && i > 2) { await wait(JOB.poll || 1500); return await receipt(p, hash) || 'gone'; }
+  }
+  return null;
+}
+/** Is our last transaction still on its way? After two minutes we no longer wait for it: a second one does no harm, it only costs the fee. */
+async function waiting(p) {
+  const m = read(memo);
+  if (!m || Date.now() - m.t > 120e3 || m.h && await receipt(p, m.h) || await count(p, 'latest') > m.n) return null;
+  return m.h || await count(p, 'pending').catch(() => 0) > m.n ? m : null;
+}
+
+/** Finds the transaction that works now: with all pools if possible, else without the ones that cannot be emptied (or closed), and not more than fits. */
+async function plan(p, what) {
+  const tx = calls => ({ from: JOB.owner, to: JOB.batch, value: '0x0', data: encode(calls) });
+  const sig = what === 'exit' ? 'exit(address[])' : 'freeze(address[])', money = x => useful(x) ? 1n + (x.usdt || 0n) + (x.worth || 0n) : 0n;
+  if (what === 'unfreeze') { const t = tx([call(JOB.contract, 'unfreeze()')]); return { tx: t, gas: Number(await ask(p, 'eth_estimateGas', [t]).catch(e => { throw new Error(reason(e)); })), set: [], bad: [] }; }
+  const all = [...now.pools].sort((a, b) => money(a) < money(b) ? 1 : money(a) > money(b) ? -1 : 0);
+  let bad = what === 'exit' ? all.filter(x => distrust.has(x.at)) : [], set = all.filter(x => !bad.includes(x)).slice(0, what === 'exit' ? most : all.length);
+  for (;;) {
+    // a pool that stays full must at least stop trading
+    let close = what === 'exit' ? all.filter(x => x.full && x.open && !set.includes(x)).slice(0, 40) : [];
+    const can = await many(p, close.map(x => callList('freeze(address[])', [x])));
+    close = close.filter((_, i) => can[i]);
+    const t = tx([callList(sig, set), ...(close.length ? [callList('freeze(address[])', close)] : [])]);
+    let gas = 0, why = null;
+    try { gas = Number(await ask(p, 'eth_estimateGas', [t])); } catch (e) { why = e; }
+    if (gas && gas <= (set.length > 1 ? ROOM : MAX_GAS * 0.95)) return { tx: t, gas, set, bad, close };
+    if (!gas) { // which pool is it?
+      const ok = await many(p, set.map(x => callList(sig, [x]))), no = set.filter((_, i) => !ok[i]);
+      if (no.length) {
+        if (no.length === set.length && !(await many(p, [callList(sig, [])]))[0]) throw new Error(reason(why)); // not the pools' fault
+        bad = bad.concat(no); set = set.filter(x => !no.includes(x)); continue;
+      }
+      // each one alone works: together they are too much, or the network cannot say how much gas they need
+      try { await ask(p, 'eth_call', [{ ...t, gas: hex(MAX_GAS) }, 'latest']); return { tx: t, gas: MAX_GAS, set, bad, close }; } catch (_) {}
+    }
+    if (set.length <= 1) throw new Error(why ? reason(why) : 'This is too much for one transaction. Tell me and I will look.');
+    set = set.slice(0, gas ? Math.max(1, Math.min(set.length - 1, Math.floor(set.length * 0.9 * ROOM / gas))) : set.length >> 1);
+  }
+}
+/** What this transaction brought home, from the network's own record of it. */
+function home(r) {
+  const got = new Map();
+  for (const l of r.logs || []) {
+    if (l.topics[0] !== TRANSFER || l.topics.length !== 3 || !same('0x' + l.topics[1].slice(26), JOB.contract)) continue;
+    const to = '0x' + l.topics[2].slice(26), usdt = same(l.address, JOB.usdt);
+    if (same(to, usdt ? JOB.vault : JOB.owner)) got.set(l.address.toLowerCase(), (got.get(l.address.toLowerCase()) || 0n) + (w(l.data) || 0n));
+  }
+  const key = JOB.usdt.toLowerCase(), usdt = got.get(key); got.delete(key);
+  const coins = [...got].filter(([, n]) => n).map(([a, n]) => { const x = now && now.pools.find(y => same(y.coin, a)); return x ? coinText(n, x.about) : 'some ' + short(a); });
+  return (usdt ? fmt(usdt) + ' USDT went to your vault. ' : '') + (coins.length ? names(coins) + ' went to your wallet. ' : '');
+}
+/** Says how it stands after a transaction. */
+function result(what, tell, link, r) {
+  const got = r ? home(r) : '', left = now ? now.pools.filter(x => x.full) : [], held = left.filter(stuck);
+  if (what === 'exit' && now.out) {
+    const more = left.length - held.length;
+    tell(got + (more ? plural(more, 'pool') + ' still ' + (more === 1 ? 'holds' : 'hold') + ' money. Press the button again to take that back too.'
+      : held.length ? 'Still out: the pool of ' + names(held.map(x => x.about.name)) + '. It cannot be emptied now. ' + (held.some(x => x.open) ? '' : 'It is closed. ') + 'Try again later or tell me.' : 'A little is still in the contract. Press the button again to take that back too.'), more ? 'bad' : '', link);
+  } else if (what === 'exit') tell(got + 'Everything is back. Nothing is out any more.', 'good', link);
+  else if (what === 'freeze') mode() === 'unfreeze' ? tell('Trading is stopped and the bot is locked. The money is still in the pools.', 'good', link) : tell('The bot is locked, but the pool of ' + names(left.filter(x => x.open).map(x => x.about.name)) + ' still trades. Press the button again, or take everything back.', 'bad', link);
+  else now.frozen ? tell('The bot is still locked. Press the button again.', 'bad', link) : tell('The bot may work again. It opens its pools itself.', 'good', link);
+}
+
+async function act(what) {
+  const p = wallet(), tell = what === 'exit' ? say : say2;
+  if (!p) return tell('No wallet found. Open this page in Brave with Rabby switched on.', 'bad');
+  if (busy) return;
+  busy = true; buttons(); say(''); say2('');
+  let hash = null, asked = false, n = 0;
+  try {
+    await connect(p, tell);
+    const last = await waiting(p);
+    if (last) { tell('Your last transaction is still on its way. Wait a minute, then press again.', '', last.h ? scan(last.h) : null); return; }
+    tell('Reading what is out now.');
+    await state(p);
+    if (none) { tell('The contract does not exist yet. There is nothing to do.'); return; }
+    if (what === 'exit' && !now.out) { tell('Nothing is out. There is nothing to take back.', 'good'); return; }
+    if (what !== 'exit' && mode() !== what) { tell(what === 'freeze' ? 'Trading is stopped already.' : 'The bot is not stopped now. Look again at what is out.', 'good'); return; }
+    tell('Testing the transaction without sending it.');
+    const job = await plan(p, what);
+    const matters = what === 'exit' ? useful : x => x.full && x.open, stay = job.bad.filter(matters), who = names([...new Set(stay.map(x => x.about.name))]), fresh = stay.some(x => !told.has(x.at));
+    const others = job.set.some(matters) || what === 'exit' && now.loose > 0n;
+    if (what === 'exit') stay.forEach(x => told.add(x.at));
+    if (what === 'exit' && stay.length && !others) {
+      tell('The pool of ' + who + ' cannot be emptied now. Probably its coin blocks transfers. Nothing else is out. ' + (mode() === 'freeze' ? 'Use the button below to stop trading in it.' : 'It is closed. Try again later or tell me.') + ' Nothing was sent.', 'bad'); return;
+    }
+    if (what === 'exit' && fresh) {
+      tell('The pool of ' + who + ' cannot be emptied now. Probably its coin blocks transfers. The rest can come back. Press the button again: it takes back the rest and closes the pool of ' + who + '. Nothing was sent.', 'bad'); return;
+    }
+    const gas = Math.min(MAX_GAS, Math.ceil(job.gas * 1.5)), tx = { ...job.tx, gas: hex(gas) };
+    const fee = BigInt(await ask(p, 'eth_gasPrice')) * BigInt(gas), have = BigInt(await ask(p, 'eth_getBalance', [JOB.owner, 'latest']));
+    if (have < fee) throw new Error('This account has ' + fmt(have, 18, 6) + ' BNB on BNB Chain. The fee can be up to ' + fmt(fee, 18, 6) + ' BNB. Send it a little BNB first.');
+    try { await ask(p, 'eth_call', [tx, 'latest']); } catch (e) { throw new Error(reason(e)); }
+    n = Math.max(await count(p, 'latest'), await count(p, 'pending').catch(() => 0));
+    await still(p);
+    const part = what === 'exit' && now.pools.some(x => useful(x) && !job.set.includes(x) && !stay.includes(x));
+    tell('The test passed. ' + (part ? 'It is too much for one signature, so the pools with the most money come first. ' : '') + 'Check in Rabby that it goes to ' + short(JOB.batch) + ' with 0 BNB, then sign.');
+    asked = true;
+    hash = await ask(p, 'eth_sendTransaction', [tx]);
+    keep(memo, { t: Date.now(), h: hash, n, what });
+    tell('Signed. Waiting for the network.', '', scan(hash));
+    const r = await mined(p, hash, n);
+    if (!r) { tell('Still waiting after several minutes. Check it here:', '', scan(hash)); return; }
+    if (r === 'gone') { await state(p); result(what, (s, k) => tell('I cannot find this transaction any more. Maybe it was sped up or cancelled in Rabby. ' + s, k)); return; }
+    if (Number(r.status) !== 1) {
+      // it fails only in reality: next time half as many pools, and a single one that fails is left out
+      const fewer = what === 'exit' && job.set.length > 1;
+      if (fewer) most = job.set.length >> 1; else if (what === 'exit') job.set.forEach(x => distrust.add(x.at));
+      tell('The transaction failed. Only the fee was spent. Press the button again' + (fewer ? ': then I try fewer pools at once.' : '.'), 'bad', scan(hash)); return;
+    }
+    await settled(p, r);
+    const lie = what === 'exit' ? now.pools.filter(x => x.about.waiting > 0n && job.set.some(y => y.at === x.at)) : [];
+    if (lie.length) { lie.forEach(x => lies.add(x.coin)); await settled(p, r); }
+    result(what, tell, scan(hash), r);
+  } catch (e) {
+    if (asked && !hash && !(e && e.code === 4001)) { // did it go out all the same?
+      keep(memo, { t: Date.now(), h: null, n, what });
+      tell('Rabby reports an error. I am looking whether it was sent all the same.');
+      for (let i = 0; i < 8; i++) {
+        await wait(JOB.poll || 1500);
+        try { if (await count(p, 'latest') > n) { await state(p); result(what, (s, k) => tell('Rabby reported an error, but your account did send a transaction. ' + s, k)); return; } } catch (_) {}
+      }
+    }
+    tell(oops(e, hash, asked), 'bad');
+  } finally { busy = false; buttons(); }
+}
+/** The state right after a transaction. The wallet may ask another computer that does not know the new block yet, so try a few times. */
+async function settled(p, r) {
+  for (let i = 0; ; i++) { try { return await state(p, r.blockNumber); } catch (e) { if (i > 7) throw e; await wait(JOB.poll || 1500); } }
+}
+async function look() {
+  const p = wallet();
+  if (!p) return say('No wallet found. Open this page in Brave with Rabby switched on.', 'bad');
+  if (busy) return;
+  busy = true; buttons(); say2('');
+  try { await connect(p, say); say('Reading what is out now.'); await state(p); say(''); } catch (e) { say(oops(e), 'bad'); } finally { busy = false; buttons(); }
+}
+/** After a reload: if Rabby already knows this page, show what is out and how the last signature ended, without asking for anything. */
+async function start() {
+  const p = wallet();
+  if (!p || busy) return;
+  busy = true; buttons();
+  try {
+    if (!same((await ask(p, 'eth_accounts'))[0], JOB.owner) || !await onChain(p)) return;
+    await state(p);
+    const m = read(memo), tell = m && m.what === 'exit' ? say : say2;
+    if (!m || !now || Date.now() - m.t > 3600e3) return;
+    const r = m.h && await receipt(p, m.h);
+    if (r && Number(r.status) === 1) result(m.what, tell, scan(m.h), r);
+    else if (r) tell('Your last transaction failed. Only the fee was spent.', 'bad', scan(m.h));
+    else if (await waiting(p)) tell('Your last transaction is still on its way. Reload this page in a minute.', '', m.h ? scan(m.h) : null);
+  } catch (_) {} finally { busy = false; buttons(); }
+}
+$('who').textContent = JOB.owner;
+$('see').addEventListener('click', look); $('go').addEventListener('click', () => act('exit')); $('hold').addEventListener('click', () => act(mode()));
+buttons();
+setTimeout(start, 300);
+</script>
+</body>
+</html>
