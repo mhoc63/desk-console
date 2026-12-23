@@ -236,7 +236,7 @@ function buttons() {
   $('go').textContent = none || now && !now.out ? 'Nothing to take back' : now && now.pools.some(x => x.full && stuck(x)) && rest ? 'Take back the other ' + (rest === 1 ? 'pool' : rest + ' pools') : 'Take everything back';
   $('hold').disabled = busy || none; $('hold').textContent = back ? 'Let the bot work again' : 'Only stop trading';
   $('holdHead').textContent = back ? 'Trading is stopped' : 'Or only stop trading';
-  $('holdText').textContent = back ? 'The bot is locked and no pool with money trades. You can let the bot work again. Then it opens its pools itself. Do this only if you are sure that nobody else has the key of the bot.'
+  $('holdText').textContent = back ? 'The bot is locked and no pool with money trades. You can let the bot work again. Its pools stay closed until I open them, so tell me when you have done it. Do this only if you are sure that nobody else has the key of the bot.'
     : 'This closes all pools and locks the bot. The money stays in the pools. You can take it back later, or let the bot work again.';
 }
 const stuck = x => told.has(x.at) || distrust.has(x.at);
@@ -326,7 +326,7 @@ function result(what, tell, link, r) {
       : held.length ? 'Still out: the pool of ' + names(held.map(x => x.about.name)) + '. It cannot be emptied now. ' + (held.some(x => x.open) ? '' : 'It is closed. ') + 'Try again later or tell me.' : 'A little is still in the contract. Press the button again to take that back too.'), more ? 'bad' : '', link);
   } else if (what === 'exit') tell(got + 'Everything is back. Nothing is out any more.', 'good', link);
   else if (what === 'freeze') mode() === 'unfreeze' ? tell('Trading is stopped and the bot is locked. The money is still in the pools.', 'good', link) : tell('The bot is locked, but the pool of ' + names(left.filter(x => x.open).map(x => x.about.name)) + ' still trades. Press the button again, or take everything back.', 'bad', link);
-  else now.frozen ? tell('The bot is still locked. Press the button again.', 'bad', link) : tell('The bot may work again. It opens its pools itself.', 'good', link);
+  else now.frozen ? tell('The bot is still locked. Press the button again.', 'bad', link) : tell('The bot may work again. Its pools are still closed. Tell me and I will open them.', 'good', link);
 }
 
 async function act(what) {
