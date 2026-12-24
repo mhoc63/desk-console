@@ -1457,7 +1457,7 @@ const PLANS = {
   "steps": true,
   "most": "32000000",
   "until": "2026-12-26T18:00:00Z",
-  "title": "Stock rewards: four signatures",
+  "title": "Stock rewards: one signature left",
   "button": "Start signing",
   "why": "This lets our program put dollars of the vault into stock pools on Robinhood Chain while the New York stock market is closed. We are paid for that every day. During that time the money is in stocks.",
   "facts": [
@@ -1482,7 +1482,7 @@ const PLANS = {
     "send us one message, then the program sells everything. Your own wallet can do the same without us. We keep that way back ready for you."
    ]
   ],
-  "pay": "0.02 ETH, and less than 0.001 ETH in fees for all four.",
+  "pay": "only the fee of one signature, less than 0.001 ETH. The first three steps are done, and the 0.02 ETH is already paid.",
   "after": "All done. We switch the program on now. You need to do nothing more.",
   "add": {
    "chainId": "0x1237",
@@ -1937,7 +1937,8 @@ if (P) {
     const li = document.createElement('li'), t = document.createElement('span'), c = document.createElement('code'), s = document.createElement('b');
     t.textContent = x.label; c.textContent = x.shown; s.id = 's' + i; s.textContent = ''; li.append(t, s, c); $('parts').append(li);
   });
-  $('body').hidden = false; $('go').textContent = P.button; if (P.wait) { $('go').hidden = true; say(P.wait, 'bad'); } else { $('go').disabled = false; $('go').addEventListener('click', P.steps ? signSteps : sign); } if (P.steps) tell();
+  $('body').hidden = false; $('go').textContent = P.button; const act = P.steps ? signSteps : sign, over = () => !!P.until && !(Date.now() < Date.parse(P.until)), shut = t => { $('go').hidden = true; say(t, 'bad'); }, late = 'The time for this is over. There is nothing to sign here any more.';
+  if (P.wait) shut(P.wait); else if (over()) shut(late); else { $('go').disabled = false; $('go').addEventListener('click', e => over() ? shut(late) : act(e)); } if (P.steps) tell();
 } else {
   $('title').textContent = 'This link is not complete'; $('go').hidden = true; say('It does not name one of our jobs. Nothing can be signed from here.', 'bad');
 }
