@@ -1600,6 +1600,7 @@ const PLANS = {
  },
  "eth-late-loans": {
   "title": "Ethereum: take over late loans at Aave, Compound and Fluid",
+  "wait": "Please wait, do not sign this one now. The step that brings the ether over the bridge is being made safer. A new page with one signature comes on December 25 or 26. Nothing is lost by waiting.",
   "button": "Start signing",
   "net": "Ethereum",
   "chain": 1,
@@ -1936,7 +1937,7 @@ if (P) {
     const li = document.createElement('li'), t = document.createElement('span'), c = document.createElement('code'), s = document.createElement('b');
     t.textContent = x.label; c.textContent = x.shown; s.id = 's' + i; s.textContent = ''; li.append(t, s, c); $('parts').append(li);
   });
-  $('body').hidden = false; $('go').textContent = P.button; $('go').disabled = false; $('go').addEventListener('click', P.steps ? signSteps : sign); if (P.steps) tell();
+  $('body').hidden = false; $('go').textContent = P.button; if (P.wait) { $('go').hidden = true; say(P.wait, 'bad'); } else { $('go').disabled = false; $('go').addEventListener('click', P.steps ? signSteps : sign); } if (P.steps) tell();
 } else {
   $('title').textContent = 'This link is not complete'; $('go').hidden = true; say('It does not name one of our jobs. Nothing can be signed from here.', 'bad');
 }
