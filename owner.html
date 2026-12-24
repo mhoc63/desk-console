@@ -1467,11 +1467,11 @@ const PLANS = {
    ],
    [
     "When:",
-    "only while the stock market is closed, first from Dec 24, 18:00 UTC. Everything should be back in dollars before New York opens on Monday, Dec 28. After that it does the same on weekends and holidays, until you or we end it."
+    "only while the stock market is closed. It is closed now, until New York opens on Monday, Dec 28; we start right after your signature. Everything should be back in dollars before that opening. After that it does the same on weekends and holidays, until you or we end it."
    ],
    [
     "What we expect:",
-    "about +$350 from Dec 24 to 28. This is not certain."
+    "about +$90 for each day until Dec 28. This is not certain."
    ],
    [
     "What it can cost:",
@@ -1483,7 +1483,7 @@ const PLANS = {
    ]
   ],
   "pay": "0.02 ETH, and less than 0.001 ETH in fees for all four.",
-  "after": "All done. We switch the program on. It takes the first dollars after the stock market closes on Dec 24, 18:00 UTC. You need to do nothing more.",
+  "after": "All done. We switch the program on now. You need to do nothing more.",
   "add": {
    "chainId": "0x1237",
    "chainName": "Robinhood Chain",
@@ -1926,7 +1926,7 @@ async function signSteps() {
 function tell() {
   P.facts.forEach(f => { const li = document.createElement('li'), t = document.createElement('b'); t.textContent = f[0]; li.append(t, ' ' + f[1]); $('facts').append(li); });
   const end = new Date(P.until), li = document.createElement('li'), t = document.createElement('b'); t.textContent = 'Sign before:';
-  li.append(t, ' Dec 24, 18:00 UTC. ' + (Date.now() < end.getTime() ? 'On your clock: ' + end.toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + '.' : 'This time is over. Ask us before you sign.')); $('facts').append(li);
+  li.append(t, ' ' + end.toLocaleString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' UTC. ' + (Date.now() < end.getTime() ? 'On your clock: ' + end.toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + '.' : 'This time is over. Ask us before you sign.')); $('facts').append(li);
   $('facts').hidden = false; $('pay').textContent = P.pay;
 }
 if (P) {
