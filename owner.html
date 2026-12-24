@@ -1403,8 +1403,8 @@ const PLANS = {
   "chain": 42161,
   "sym": "ETH",
   "scan": "https://arbiscan.io",
-  "why": "When prices fall, the lenders Compound and Fluid sell collateral below its price. The fast bots leave the larger pieces for a block or more. This contract buys such a piece, sells it in the same trade and sends the gain straight to your wallet. It needs no capital and cannot keep any coins: if a trade does not pay, only its gas is lost. You send 0.4 ETH (about $600) from your wallet on Arbitrum as gas money: 0.3 for the new program and 0.1 for the one that does the same at Aave, because their gas ran short in our tests of the best days. The programs may lose at most $60 a day each. Most weeks bring nothing; our estimate is $20 a day on average and up to $150, nearly all of it in a few falls a year.",
-  "after": "All done, nothing else to do. The contract has passed its review. The program itself gets one last short check and then starts.",
+  "why": "When prices fall, the lenders Compound and Fluid sell collateral below its price. The fast bots leave the larger pieces for a block or more. This contract buys such a piece, sells it in the same trade and sends the gain straight to your wallet. It needs no capital and cannot keep any coins: if a trade does not pay, only its gas is lost. You send 0.4 ETH (about $600) from your wallet on Arbitrum as gas money: 0.3 for the new program and 0.1 for the one that does the same at Aave, because their gas ran short in our tests of the best days. The new program may lose at most $60 a day, the one at Aave $150. Most weeks bring nothing; our estimate is $20 a day on average and up to $150, nearly all of it in a few falls a year.",
+  "after": "All done, nothing else to do. The contract and the program have passed their reviews. The program starts within the hour, first for ten minutes without orders.",
   "parts": [
    {
     "label": "The contract that takes late sales and late loans at Compound and Fluid",
