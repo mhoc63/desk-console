@@ -162,7 +162,7 @@ const PLANS = {
   "sym": "ETH",
   "scan": "https://etherscan.io",
   "fee": "15000000000000000",
-  "why": "When prices fall hard, the lenders Aave, Compound and Fluid sell collateral below its price to whoever repays a bad loan. Some of these loans are still open at the end of a block. This program repays them there, with money it borrows and gives back in the same transaction, and keeps the difference. It takes nothing from the vaults. In most weeks nothing happens; the money comes on the days of a crash. Our reviewer expects $50 to $60 a day on average over the year, nearly all of it on a few crash days. In today's test the largest builder of Ethereum blocks took 4 in 10 of our orders. You give its wallet 0.5 ETH for gas. That is also the most it can lose. Gains go only to your own wallet.",
+  "why": "When prices fall hard, the lenders Aave, Compound and Fluid sell collateral below its price to whoever repays a bad loan. Some of these loans are still open at the end of a block. This program repays them there, with money it borrows and gives back in the same transaction, and keeps the difference. It takes nothing from the vaults. In most weeks nothing happens; the money comes on the days of a crash. Our reviewer expects $50 to $60 a day on average over the year, nearly all of it on a few crash days. In the test of December 24 the largest builder of Ethereum blocks took 4 in 10 of our orders. You give its wallet 0.5 ETH for gas. That is also the most it can lose. Gains go only to your own wallet.",
   "after": "All done, nothing else to do. The contract has passed its review. The program watches for a short time first and then starts.",
   "parts": [
    {
@@ -200,6 +200,10 @@ const PLANS = {
   ],
   "gas": "5200000",
   "from": "Arbitrum One",
+  "wrapped": {
+   "name": "WETH",
+   "at": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+  },
   "marks": [
    {
     "data": "0x13f9ed4199531125198e17d1678238fed2ec5b892adeeff7b431b03cb564f1904662000001143273f64c86a778b4a398a0e08565e2a77c91c88ce89514166024575f5ffd5b6760015f5260205ff35f5260086018f3",
@@ -368,10 +372,13 @@ async function askAll(p, calls) {
   if (r.includes(null)) throw new Error('a line of this job cannot be read from the network.');
   return r.slice(1);
 }
-// The two questions that Multicall3 cannot ask (the code and the count of an address). The number of the network is asked before and after each of them.
-async function raw(p, method, a) {
-  const before = await onChain(p, P.chain), v = await p.request({ method, params: [a, 'latest'] });
-  if (!before || !await onChain(p, P.chain)) throw moved();
+// The questions that Multicall3 cannot ask: the code and the count of an address, the price of gas, and the test of the transaction. The number of the network is
+// asked before and after each of them: an answer of another network counts for nothing, and neither does an error of it.
+async function raw(p, method, ...params) {
+  if (!await onChain(p, P.chain)) throw moved();
+  let v, bad; try { v = await p.request({ method, params }); } catch (e) { bad = e || new Error(''); }
+  if (!await onChain(p, P.chain)) throw moved();
+  if (bad) throw bad;
   return v;
 }
 // `most`: at most this much. Never "exactly nothing" for a balance: anybody can send 1 wei, and the job would be blocked.
@@ -385,7 +392,7 @@ async function stand(p) {
   // A mark says one thing: this signature has been used. It decides whether signing is allowed, and nothing else. Whether a line is true is read from its own
   // place, always. A job that is signed once has one mark; a job that may come again has several, and each signature takes the next one.
   const there = P.marks.filter((_, i) => marks[i] !== '0x'), next = P.marks.find(m => !there.includes(m));
-  done.forEach((d, i) => { const e = $('s' + i); e.textContent = d ? 'done' : next ? 'to do' : 'not as expected'; e.className = d ? 'good' : ''; });
+  done.forEach((d, i) => { const e = $('s' + i); e.textContent = d ? 'done' : 'to do'; e.className = d ? 'good' : ''; });
   return { have, there, next, done, todo: P.parts.filter((_, i) => !done[i]) };
 }
 // What must be true before this job may be signed at all: the reviewed code, our numbers of the vault, keys that nobody has used.
@@ -393,37 +400,48 @@ async function guard(p) {
   for (const g of P.guards || []) {
     const ask = async q => (await askAll(p, [q]))[0], there = v => { if (v === '0x') throw plain(g.missing || 'A contract that this job needs is not on ' + P.net + ' yet.'); return v; };
     let ok;
-    if (g.code) { const c = await raw(p, 'eth_getCode', g.code); if (!g.none) there(c); ok = c === '0x' || !g.is || same(c, g.is); }
+    if (g.code) { const c = await raw(p, 'eth_getCode', g.code, 'latest'); if (!g.none) there(c); ok = c === '0x' || !g.is || same(c, g.is); }
     else if (g.slot) { const v = BigInt(there(await ask(g.slot))); ok = v === 0n || (v & (1n << 160n) - 1n) === BigInt(g.ours); }
-    else if (g.fresh) ok = (g.or && fits(await ask(g.or), g.or)) || (await raw(p, 'eth_getCode', g.fresh) === '0x' && BigInt(await raw(p, 'eth_getTransactionCount', g.fresh)) === 0n);
+    else if (g.fresh) ok = (g.or && fits(await ask(g.or), g.or)) || (await raw(p, 'eth_getCode', g.fresh, 'latest') === '0x' && BigInt(await raw(p, 'eth_getTransactionCount', g.fresh, 'latest')) === 0n);
     else ok = fits(there(await ask(g.must)), g.must);
     if (!ok) throw new Error(g.why);
   }
 }
 
 // Not enough ether is a normal state, not an error, and for eth-late-loans it is the first thing the owner sees. The page says what is there, what is needed and
-// how to bring it. It knows nothing of any payment. `fee` in the job is the room for the fee: large enough that a dearer network does not bring them back here.
-function lack(have, value, fee) {
-  const S = P.sym, on = S + ' on ' + P.net, usual = BigInt(P.fee || 0), last = '(Last look: ' + when(Date.now()) + ')', strong = true;
+// how to bring it. It knows nothing of any payment. `fee` in the job is the room for the fee of a usual day. When the network asks for more than that at this moment,
+// the owner is told to wait: they are never asked to bring more ether only because the network is dear.
+async function lack(p, have, value, fee) {
+  const S = P.sym, on = S + ' on ' + P.net, usual = BigInt(P.fee || 0), last = '(Last look: ' + when(Date.now()) + ')', most = show(up(fee, 10n ** 14n)) + ' ' + S, strong = true;
+  if (usual && fee > usual) {
+    say('', '', null, [{ strong, text: 'The fee of the network is unusually high at this moment. Better wait.' },
+      { text: 'Nothing went wrong. ' + (value ? 'The signature sends ' + exact(value) + ' ' + S + ', and the fee could take up to ' + most + ' on top of it.' : 'The signature sends nothing, but its fee could take up to ' + most + '.') + ' On a usual day ' + exact(usual) + ' ' + S + ' is more than enough for the fee.' },
+      { text: 'This account holds ' + show(have) + ' ' + on + '. That is ' + (have >= value + usual ? 'enough on a usual day, you need not bring more.' : 'too little on a usual day too, but bring nothing now: when the fee has come down, this page says how much.') },
+      { text: 'Press "Look again" in an hour or tomorrow. Nothing is lost when you close this page. If it still says this after a day, tell Claude. ' + last }]);
+  } else {
+    const need = up(value + (usual || 2n * fee), 10n ** 15n), miss = up(need - have, 10n ** 15n), bring = up(miss * 101n / 100n, 10n ** 16n), W = P.wrapped;
+    // The same ether may lie in the same account in its wrapped form. The page says so only when there is enough of it at this moment. No answer: then it says nothing.
+    const wrapped = W ? await askAll(p, [{ to: W.at, data: '0x70a08231' + word(OWNER) }]).then(r => r[0].length === 66 && BigInt(r[0]) >= bring, () => false) : false;
+    say('', '', null, [{ strong, text: 'Not enough ' + on + ' yet: about ' + exact(miss) + ' ' + S + ' is missing.' },
+      { text: 'This is normal, nothing went wrong. The signature ' + (value ? 'sends ' + exact(value) + ' ' + S + ' and needs some more for the fee of the network, together about ' : 'sends nothing, only the fee of the network must be there, with some room about ') + exact(need) + ' ' + S + '. This account holds ' + show(have) + ' ' + S + ' there.' },
+      ...(P.from ? [{ text: '1. In Rabby, with this same account, open "Bridge". From: ' + S + ' on ' + P.from + '. To: ' + on + '.' },
+        { text: '2. Enter this amount:', copy: exact(bring), then: 'and sign it there. It goes to your own account. The bridge costs a few dollars.' },
+        { text: '3. Rabby shows when it has arrived, usually within a few minutes. Then press "Look again" here. When it is enough, Rabby opens for the one signature of this page.' }]
+        : [{ text: 'Bring this amount to this account on ' + P.net + ':', copy: exact(bring), then: 'and press "Look again" when it is there. If you are not sure how, ask Claude.' }]),
+      ...(wrapped ? [{ text: 'Or, without a bridge: turn ' + exact(bring) + ' of your ' + W.name + ' on ' + P.net + ' into ' + S + ' in Rabby. Then press "Look again".' }] : []),
+      { text: 'You can close this page and open the same link again later, nothing is lost. What is left over after the signature stays in your own account.' },
+      { text: 'If you have brought some just now, give it a few minutes and look again before you bring more. ' + last }]);
+  }
   $('go').textContent = 'Look again'; $('go').disabled = false;
-  if (usual && have >= value + usual) return say('', '', null, [{ strong, text: 'The fee of the network is high at this moment.' }, { text: 'This account holds ' + show(have) + ' ' + on + '. On a usual day that is enough, right now it is not: the signature sends ' + exact(value) + ' ' + S + ', and the fee can take up to ' + show(up(fee, 10n ** 14n)) + ' ' + S + '.' },
-    { text: 'Press "Look again" later, in an hour or tomorrow. You need not bring more, and nothing is lost when you close this page. ' + last }]);
-  const need = up(value + (2n * fee > usual ? 2n * fee : usual), 10n ** 15n), miss = up(need - have, 10n ** 15n), bring = exact(up(miss * 101n / 100n, 10n ** 16n));
-  say('', '', null, [{ strong, text: 'Not enough ' + on + ' yet: about ' + exact(miss) + ' ' + S + ' is missing.' },
-    { text: 'This is normal, nothing went wrong. The signature ' + (value ? 'sends ' + exact(value) + ' ' + S + ' and needs some more for the fee of the network, together about ' : 'sends nothing, only the fee of the network must be there, with some room about ') + exact(need) + ' ' + S + '. This account holds ' + show(have) + ' ' + S + ' there.' },
-    ...(P.from ? [{ text: '1. In Rabby, with this same account, open "Bridge". From: ' + S + ' on ' + P.from + '. To: ' + on + '.' },
-      { text: '2. Enter this amount:', copy: bring, then: 'and sign it there. It goes to your own account. The bridge costs a few dollars.' },
-      { text: '3. Rabby shows when it has arrived, usually within a few minutes. Then press "Look again" here. When it is enough, Rabby opens for the one signature of this page.' }]
-      : [{ text: 'Bring this amount to this account on ' + P.net + ':', copy: bring, then: 'and press "Look again" when it is there. If you are not sure how, ask Claude.' }]),
-    { text: 'You can close this page and open the same link again later, nothing is lost. What is left over after the signature stays in your own account.' },
-    { text: 'If you have brought some just now, give it a few minutes and look again before you bring more. ' + last }]);
 }
 // The end. "Done" only when every line is true at this moment. A link to a transaction only when the network says that this transaction worked; otherwise to the mark.
-async function over(p, L, h) {
-  const m = L.there.at(-1), sent = h || (m && (read('owner-mark:' + m.at) || {}).h), r = m && sent && await p.request({ method: 'eth_getTransactionReceipt', params: [sent] }).catch(() => null);
+// `faster`: every line is true, but the mark of the signature just given is not there. Somebody else did the job, for example the old page in another tab.
+async function over(p, L, h, faster) {
+  const m = faster ? null : L.there.at(-1), sent = h || (m && (read('owner-mark:' + m.at) || {}).h), r = m && sent && await p.request({ method: 'eth_getTransactionReceipt', params: [sent] }).catch(() => null);
   const link = !m ? null : r && Number(r.status) === 1 ? P.scan + '/tx/' + sent : { href: P.scan + '/address/' + m.at, text: 'See the mark on the chain' }, open = L.done.flatMap((d, i) => d ? [] : ['line ' + (i + 1) + ' ("' + P.parts[i].label + '")']);
+  L.done.forEach((d, i) => { if (!d) $('s' + i).textContent = 'not as expected'; });
   $('pay').textContent = 'nothing more'; $('go').textContent = open.length ? 'Nothing to sign' : 'Done';
-  if (!open.length) return say(P.after, 'good', link);
+  if (!open.length) return say(P.after + (faster ? ' Another signature was faster than this one. If Rabby shows this one as failed, that does no harm.' : ''), 'good', link);
   say((L.next || P.marks.length === 1 ? 'This signature has been used' : 'All signatures of this job have been used') + ', but ' + open.join(' and ') + (open.length > 1 ? ' do' : ' does') + ' not stand as expected. Do not sign anything now. Tell Claude.', 'bad', link);
 }
 
@@ -448,32 +466,43 @@ async function sign() {
       if (looked !== m.at) { looked = m.at; throw plain('Rabby was asked for this signature on ' + when(last.t) + ', and this page did not hear the answer. Look in Rabby first: is a request still open, or is a transaction on its way? Only if there is neither, press the button again.'); }
     }
     // The mark wants the wallet itself as the sender. A wallet with code of its own may let others send for it, and then the network refuses everything.
-    if (await raw(p, 'eth_getCode', OWNER) !== '0x') throw plain('Your wallet is a "smart account" on ' + P.net + ' at this moment: it carries a program of its own. This page works only with the plain wallet. Switch the smart account off in Rabby and press the button again, or ask Claude.');
+    if (await raw(p, 'eth_getCode', OWNER, 'latest') !== '0x') throw plain('Your wallet is a "smart account" on ' + P.net + ' at this moment: it carries a program of its own. This page works only with the plain wallet. Switch the smart account off in Rabby and press the button again, or ask Claude.');
     await guard(p);
     $('pay').textContent = exact(value) + ' ' + P.sym + ', this account holds ' + show(L.have) + ' ' + P.sym;
     const tx = { from: OWNER, to: BATCH, value: '0x' + value.toString(16), data: encode([{ to: DEPLOYER, value: 0, data: m.data }, ...L.todo]) };
-    let gas = BigInt(P.gas || 3000000), price;  // `gas`: how much the whole job may need. Only for an account that cannot even pay for the test
+    let gas = BigInt(P.gas || 3000000), price = 0n;  // `gas`: how much the whole job may need. Only for an account that cannot even pay for the test
+    const broke = s => /insufficient funds for gas|gas required exceeds allowance|intrinsic gas too low/i.test(s);
     const other = N => N.next !== m || N.todo.length !== L.todo.length || N.todo.some((x, i) => x !== L.todo[i]), changed = 'Something has changed on the network in the meantime. Press the button again.';
     say('Testing the transaction without sending it.');
     try {
-      price = BigInt(await p.request({ method: 'eth_gasPrice', params: [] }));
-      if (L.have >= value) { await p.request({ method: 'eth_call', params: [tx, 'latest'] }); gas = BigInt(await p.request({ method: 'eth_estimateGas', params: [tx] })) * 5n / 4n; }
-    } catch (e) { const N = await stand(p).catch(() => null); throw N && other(N) ? plain(changed) : new Error('the network says this would fail (' + ((e && e.message) || 'no reason given').slice(0, 160) + ').'); }
-    if (L.have < value + gas * price) return lack(L.have, value, gas * price);
+      price = BigInt(await raw(p, 'eth_gasPrice'));
+      if (L.have >= value) { await raw(p, 'eth_call', tx, 'latest'); gas = BigInt(await raw(p, 'eth_estimateGas', tx)) * 5n / 4n; }
+    } catch (e) {
+      if (e.moved) throw e;
+      const told = x => (x.message || 'no reason given').slice(0, 160), N = await stand(p).catch(() => null), fee = gas * price, room = 3n * fee; let why = told(e);
+      if (N && other(N)) throw plain(changed);
+      // A wallet may write a price into the test, and then the network counts the fee in it. Little ether is no reason to stop, so the same test is asked once more
+      // at the price of zero and with the gas written down. Only its answer counts: when it passes, the job is right and the ether is short; if the wallet writes its price over ours, the network says so in words.
+      if (L.have < value + room && await raw(p, 'eth_call', { ...tx, gas: '0x' + gas.toString(16), gasPrice: '0x0' }, 'latest').then(() => true, x => { if (x.moved) throw x; return broke(why = told(x)); }))
+        return await lack(p, L.have, value, L.have < value + fee || L.have < value + BigInt(P.fee || 0) ? fee : room);
+      throw new Error('the network says this would fail (' + why + ').');
+    }
+    if (L.have < value + gas * price) return await lack(p, L.have, value, gas * price);
     // Once more, directly before the wallet opens: the job, then what must be true.
     const now = await stand(p);
     if (other(now) || now.have < value + gas * price) throw plain(changed);
     try { await guard(p); } catch (e) { throw e.moved ? e : new Error('something has changed since the test: ' + e.message); }
     say((P.marks.length > 1 ? 'Signature ' + (L.there.length + 1) + ' of at most ' + P.marks.length + ' for this job. ' : '') + 'The test passed. Check in Rabby that it goes to ' + BATCH.slice(0, 6) + '…' + BATCH.slice(-4) + ' with ' + exact(value) + ' ' + P.sym + ', then sign.');
-    let h; may.again = may.old = false; keep(k, { t: Date.now(), open: true });
+    let h; may.again = may.old = false; const open = Math.random() + '-' + Date.now(); keep(k, { t: Date.now(), open });  // `open` is another word each time: two tabs know their own note
     try { h = await p.request({ method: 'eth_sendTransaction', params: [{ ...tx, gas: '0x' + gas.toString(16), chainId: '0x' + P.chain.toString(16) }] }); }
-    catch (e) { if (e && e.code === 4001) { if ((read(k) || {}).open) keep(k, last); throw e; } keep(k, { t: Date.now() }); throw new Error('Rabby says: ' + ((e && e.message) || 'nothing').slice(0, 160) + '. Nobody knows whether it was sent.'); }
+    catch (e) { if (e && e.code === 4001) { if ((read(k) || {}).open === open) keep(k, last); throw e; } keep(k, { t: Date.now() }); throw new Error('Rabby says: ' + ((e && e.message) || 'nothing').slice(0, 160) + '. Nobody knows whether it was sent.'); }
     keep(k, { t: Date.now(), h });
     say('Signed. Waiting for ' + P.net + '.');
     for (let i = 0; i < 100; i++) {  // looking costs nothing and decides nothing
       await wait(3000);
       const N = await stand(p).catch(() => null);
       if (N && N.there.includes(m)) return await over(p, N, h);
+      if (N && !N.todo.length && P.marks.length === 1) return await over(p, N, null, true);  // a job that comes back was done before: there an old answer looks the same
     }
     throw Object.assign(new Error('You have signed. ' + late), { late: true });
   } catch (e) {
