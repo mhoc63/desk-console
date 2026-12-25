@@ -811,8 +811,8 @@ function tell() {
   }
   $('facts').hidden = false; $('pay').textContent = P.pay;
 }
-// Emergency exit for StockRewards on Robinhood Chain: reads look(OWNER), checks price notes first, then sends out(200, false, max).
-// Can be pressed again if only a part sold or a stock was halted. Never contains the 10% call.
+// Emergency exit for StockRewards on Robinhood Chain: reads look(OWNER), sells whatever active pools have valid notes first,
+// and only asks for note() when nothing above dust can be sold now. Can be pressed again for the rest. Never contains the 10% call.
 async function signExit() {
   const p = wallet(), E = P.exit, DUST = Number(E.dust), most = BigInt(P.most);
   if (!p) return say('No wallet found. Open this page in Brave with Rabby switched on.', 'bad');
@@ -863,9 +863,14 @@ async function signExit() {
     const active = {};
     for (const x of pools) if (x.liq > 0n || x.stockUsd > DUST) active[x.i] = true;
     if (!openPos.length && !openStock.length && totalStockUsd > DUST) for (const x of pools) if (x.stockUsd > 0.5) active[x.i] = true;
-    if (frozenUsd > DUST || pools.some(x => active[x.i] && !x.dollars)) active[0] = true;
+    const activePools = pools.filter(x => active[x.i]);
+    const sellable = activePools.filter(x => !x.offNote && (x.dollars || !pools[0].offNote));
+    const blocked = activePools.filter(x => x.offNote || (!x.dollars && pools[0].offNote));
+    const sellableUsd = sellable.reduce((a, x) => a + x.posUsd + x.stockUsd, 0);
+    const canSellNow = activePools.length ? (sellable.length > 0 && sellableUsd > DUST) : (usdHere > DUST || (frozenUsd > DUST && !pools[0].offNote));
+    if (frozenUsd > DUST || activePools.some(x => !x.dollars)) active[0] = true;
     const off = pools.filter(x => active[x.i] && x.offNote);
-    return { now, usdHere, frozenUsd, totalUsdHere, pools, openPos, openStock, totalPosUsd, totalStockUsd, hasOpen, off };
+    return { now, usdHere, frozenUsd, totalUsdHere, pools, openPos, openStock, totalPosUsd, totalStockUsd, hasOpen, off, sellable, blocked, sellableUsd, canSellNow };
   };
   const describe = st => {
     const bits = [];
@@ -879,6 +884,12 @@ async function signExit() {
     } else if (st.totalStockUsd > DUST) bits.push('small amounts of stocks (about ' + usd(st.totalStockUsd) + ' in all)');
     if (st.totalUsdHere > DUST) bits.push('dollars not yet in the vault (' + usd(st.totalUsdHere) + (st.frozenUsd > DUST ? ', held at Uniswap' : '') + ')');
     return bits.join('; ');
+  };
+  const describePools = list => {
+    const tot = list.reduce((a, x) => a + x.posUsd + x.stockUsd, 0);
+    if (list.length === 1) return list[0].name + ' (about ' + usd(tot) + ')';
+    const names = list.slice(0, 5).map(x => x.name).join(', ') + (list.length > 5 ? ' and ' + (list.length - 5) + ' more' : '');
+    return list.length + ' pools (' + names + ', about ' + usd(tot) + ')';
   };
   const describeOff = off => {
     const list = off.slice(0, 6).map(x => x.name + ' (' + x.pct.toFixed(1) + '% off' + (x.age >= 3600 ? ', note ' + Math.round(x.age / 3600) + ' h old' : '') + ')').join(', ');
@@ -925,7 +936,7 @@ async function signExit() {
         return say(prevDone ? P.after : E.empty, 'good', prevDone);
       }
       $('s0').textContent = 'now'; $('s0').className = '';
-      if (before.off.length) {
+      if (before.off.length && !before.canSellNow) {
         const offText = describeOff(before.off);
         if (!before.off.some(x => x.canNote)) {
           const waitS = Math.max(...before.off.map(x => x.waitS));
@@ -960,6 +971,8 @@ async function signExit() {
       const addr = E.contract.slice(0, 6) + '…' + E.contract.slice(-4);
       if (kind === 'note') {
         say('The contract\'s price notes are too far from the pool prices (' + describeOff(before.off) + '), so selling now would leave stocks unsold. First sign to update the price notes (to ' + addr + ', 0 ETH), then wait 5 minutes and press again.');
+      } else if (before.blocked.length) {
+        say('The test passed. Selling now: ' + describePools(before.sellable) + '. Stays for the second step (price note outside 2% for ' + describeOff(before.off) + '): ' + describePools(before.blocked) + '. Check in Rabby that it goes to ' + addr + ' with 0 ETH, then sign.');
       } else {
         say('The test passed (' + describe(before) + '). Check in Rabby that it goes to ' + addr + ' with 0 ETH, then sign.');
       }
@@ -987,8 +1000,8 @@ async function signExit() {
         return say(P.after, 'good', link);
       }
       if (kind === 'note') {
-        $('s0').textContent = after.off.length ? 'wait' : 'to do';
-        if (!after.off.length) return again('Price notes updated. Press the button again to sell all stocks now.', '', P.button);
+        $('s0').textContent = after.off.length && !after.canSellNow ? 'wait' : 'to do';
+        if (!after.off.length || after.canSellNow) return again('Price notes updated. Press the button again to sell all stocks now.', '', P.button);
         if (after.off.some(x => x.canNote)) return again('Price notes moved closer, still too far (' + describeOff(after.off) + '). Press the button to update them again. If this does not work, tell us.', '', 'Update notes again');
         const waitS = Math.max(...after.off.map(x => x.waitS));
         return again('Price notes updated. The contract waits about ' + fmtWait(waitS) + ' before the new notes take effect. Wait until then and press the button again to sell all stocks. If this does not work, tell us.', '', 'Try again');
@@ -996,7 +1009,11 @@ async function signExit() {
       $('s0').textContent = 'part left'; $('s0').className = '';
       const left = describe(after);
       if (after.off.length) {
-        const next = after.off.some(x => x.canNote) ? 'press the button again to update the price notes first.' : 'wait about ' + fmtWait(Math.max(...after.off.map(x => x.waitS))) + ' and press the button again.';
+        const next = after.canSellNow
+          ? 'press the button again to sell ' + describePools(after.sellable) + '.'
+          : after.off.some(x => x.canNote)
+            ? 'press the button again to update the price notes first.'
+            : 'wait about ' + fmtWait(Math.max(...after.off.map(x => x.waitS))) + ' and press the button again.';
         return again('Still in the contract: ' + left + '. The price note for ' + describeOff(after.off) + ' is outside the 2% limit; ' + next + ' If this does not work, tell us.', 'bad', 'Sell the rest');
       }
       if (sameState(before, after)) {
