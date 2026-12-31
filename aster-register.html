@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://fapi.asterdex.com;">
+<meta name="referrer" content="no-referrer">
+<title>AsterLatency · Register signer A</title>
+<style>
+:root{color-scheme:dark;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0a0e17;color:#e5e7eb;--line:#263449;--muted:#a6b6cd}
+*{box-sizing:border-box}body{max-width:1024px;margin:auto;padding:24px 18px 56px}
+header,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:16px}
+h1,h2,p,dl{margin:0}h1{font-size:24px;letter-spacing:-.6px}h2{font-size:17px;margin-bottom:12px}small,.note,dt{color:var(--muted);font-size:13px}
+section{background:#111827;border:1px solid var(--line);border-radius:13px;padding:19px;margin-top:16px}
+a,button{border-radius:8px;padding:10px 15px;font:inherit;font-size:14px;font-weight:650;cursor:pointer;text-decoration:none}
+a{color:#fbbf24;border:1px solid #77562a;background:#261f16}button{border:1px solid #437afd;color:white;background:#2563eb}button:hover:enabled{background:#1d4ed8}
+button:disabled{opacity:.44;cursor:default}.sign{background:#047857;border-color:#10b981}
+dl,.inputs{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}.inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+dl div{border-left:2px solid #334155;padding-left:12px}dd{margin:2px 0;font:600 16px ui-monospace,monospace;color:#c0d8ff}.green{color:#6ee7b7}
+label{font-size:13px;color:#cbd5e1}input:not([type=checkbox]),textarea,pre{font:13px/1.55 ui-monospace,monospace;width:100%;background:#0a101c;color:#e5e7eb;display:block;border:1px solid #334155;padding:10px;border-radius:7px;margin:5px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
+textarea{resize:vertical}input:read-only{color:#b5c6de}input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#10b981;flex:none}
+.confirm{display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-size:15px}#status{margin-top:16px;background:#15243c;padding:12px 16px;border-radius:8px;color:#bfdbfe}
+#status[data-kind=fail]{background:#341b24;color:#fecaca}#status[data-kind=ok]{background:#0a312a;color:#a7f3d0}
+.actions,.note,#clock{margin-top:14px}#clock{color:#93c5fd;font:13px/1.6 ui-monospace,monospace}
+[hidden]{display:none!important}@media(max-width:700px){.inputs{grid-template-columns:1fr}dl{grid-template-columns:repeat(2,1fr)}button{width:100%}}
+</style>
+</head>
+<body>
+<header><div><small>ASTER FUTURES · CHILD ACCOUNT · CHAIN 56</small><h1>AsterLatency / Register signer A</h1></div>
+<a href="https://www.asterdex.com/en/api-wallet" target="_blank" rel="noopener noreferrer">Manage or revoke on Aster ↗</a></header>
+<section><h2>Fixed scope · perpetuals only</h2>
+<dl><div><dt>agentName</dt><dd>AsterLatencyA</dd></div><div><dt>signatureChainId</dt><dd>56</dd></div><div><dt>ipWhitelist</dt><dd>54.250.212.29</dd></div>
+<div><dt>canPerpTrade</dt><dd class="green">true</dd></div><div><dt>canSpotTrade</dt><dd>false</dd></div><div><dt>canWithdraw</dt><dd>false</dd></div></dl>
+<p class="note">Internal transfers may still be possible. Keep the child empty through registration. Check each public value against the approved CloudShell output, including any prefilled fields.</p></section>
+<section><h2>1 · Confirm public identities</h2>
+<div class="inputs">
+<label>Parent public address · PARENT<input id="parent" autocomplete="off" spellcheck="false"></label>
+<label>AsterLatency child · CHILD<input id="child" autocomplete="off" spellcheck="false"></label>
+<label>Trading signer A · SIGNER_ADDR<input id="signer" autocomplete="off" spellcheck="false"></label>
+<label>Absolute expiry · END_MS<input id="end_ms" inputmode="numeric" autocomplete="off"></label></div>
+<div class="actions"><button id="connect">1 · Connect Wallet</button><small id="identity">Select the child in Rabby or MetaMask. Public addresses only.</small></div></section>
+<section><h2>2 · Inspect the unsigned EIP-712 request</h2>
+<button id="build" disabled>2 · Fetch Aster Time &amp; Build Prompt</button>
+<p id="clock"></p><div id="preview" hidden><label>Unsigned prompt · select and copy for independent checking<textarea id="prompt" readonly rows="13" spellcheck="false"></textarea></label>
+<p class="note">The ten-second window starts with Aster time. Before signing, a preview older than four seconds gets a fresh nonce. Only that nonce can change. Check the wallet prompt before approval. A slow approval expires safely.</p></div>
+</section>
+<section><h2>3 · One child-wallet approval</h2>
+<label class="confirm"><input id="confirm" type="checkbox" disabled>I verified the parent, child, signer, expiry, AsterLatencyA, chain 56 and IP 54.250.212.29. I approve perpetuals only, with spot and withdrawals disabled.</label>
+<button class="sign" id="sign" disabled>3 · Sign &amp; Register Once</button>
+<p id="status" role="status" aria-live="polite">Waiting for the child wallet.</p>
+<pre id="response" hidden></pre>
+<div id="receipt" hidden><p class="note">Expected observed.json format, from the submitted request. Verify every field independently in Aster before using Block B. The receipt alone cannot prove the active scope.</p>
+<textarea id="observed" readonly rows="10" aria-label="Submitted public scope"></textarea></div>
+</section>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const fields = ["parent","child","signer","end_ms"];
+const host = "https://fapi.asterdex.com";
+const agentName = "AsterLatencyA", ipWhitelist = "54.250.212.29";
+const signatureChainId = 56, canSpotTrade = false, canPerpTrade = true, canWithdraw = false;
+const failure = message => { throw new Error(message); };
+function requireValue(ok,message) { if (!ok) failure(message); }
+function publicAddress(value) {
+  requireValue(typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/.test(value),"Check all three nonzero public addresses.");
+  return value.toLowerCase();
+}
+function assignment() {
+  const [parent,child,signer] = fields.slice(0,3).map(id => publicAddress(el(id).value.trim()));
+  requireValue(new Set([parent,child,signer]).size === 3,"The parent, child and signer must be distinct.");
+  const text = el("end_ms").value.trim();
+  requireValue(/^[1-9][0-9]{12}$/.test(text),"Enter the exact 13-digit expiry in milliseconds.");
+  return Object.freeze({parent,child,signer,end:Number(text)});
+}
+function scope(a) {
+  return {user:a.child,agentName,agentAddress:a.signer,expired:a.end,canSpotTrade,canPerpTrade,canWithdraw,ipWhitelist};
+}
+function typed(a,nonce) {
+  const msg = "user="+a.child+"&nonce="+nonce+"&agentName="+agentName+"&agentAddress="+a.signer+
+    "&expired="+a.end+"&signatureChainId=56&canSpotTrade=false&canPerpTrade=true&canWithdraw=false&ipWhitelist="+ipWhitelist;
+  return {types:{EIP712Domain:[{name:"name",type:"string"},{name:"version",type:"string"},
+    {name:"chainId",type:"uint256"},{name:"verifyingContract",type:"address"}],
+    Message:[{name:"msg",type:"string"}]},primaryType:"Message",
+    domain:{name:"AsterSignTransaction",version:"1",chainId: 56,verifyingContract:"0x"+"0".repeat(40)},message:{msg}};
+}
+function status(text,kind="info") { el("status").textContent=text; el("status").dataset.kind=kind; }
+let wallet, approved, live, previous=0, used=false, changed=false, busy=false, posting=false;
+function checkInputs() {
+  requireValue(!changed && JSON.stringify(assignment())===JSON.stringify(approved),"Account, chain or inputs changed. Stop and recheck.");
+}
+async function checkWallet() {
+  checkInputs();
+  const accounts=await wallet.request({method:"eth_accounts"});
+  const chain=await wallet.request({method:"eth_chainId"});
+  requireValue(Array.isArray(accounts) && publicAddress(accounts[0])===approved.child && chain==="0x38","Select the child on BNB Smart Chain (56).");
+  checkInputs();
+}
+function resetApproval() {
+  changed=true; live=null; el("confirm").checked=false;
+  for (const key of ["sign","build","confirm"]) el(key).disabled=true;
+  if(!posting) status("Wallet or network changed. No further submission from this page.","fail");
+}
+function controls() {
+  el("connect").disabled=busy || !!approved || used;
+  el("build").disabled=busy || !approved || changed || used;
+  el("confirm").disabled=busy || !live || changed || used;
+  el("sign").disabled=el("confirm").disabled || !el("confirm").checked;
+}
+async function connect() {
+  if (busy || approved || used) return;
+  busy=true; controls();
+  try {
+    const a=assignment();
+    const ethereum=window.ethereum;
+    wallet=ethereum?.providers?.find(p=>p.isRabby) || ethereum?.providers?.find(p=>p.isMetaMask) || ethereum;
+    requireValue(wallet && typeof wallet.request==="function","Wallet unavailable.");
+    const accounts=await wallet.request({method:"eth_requestAccounts"});
+    requireValue(Array.isArray(accounts) && publicAddress(accounts[0])===a.child,"Choose the AsterLatency child.");
+    if (await wallet.request({method:"eth_chainId"})!=="0x38")
+      await wallet.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x38"}]});
+    approved=a;
+    await checkWallet();
+    for (const id of fields) el(id).readOnly=true;
+    for (const event of ["accountsChanged","chainChanged","disconnect"]) wallet.on?.(event,resetApproval);
+    el("identity").textContent="Child verified · BNB Smart Chain 56";
+    status("Child and chain match. Build the public prompt.","ok");
+  } catch {
+    approved=null;
+    status("Connection refused. Verify the three distinct public addresses, expiry, wallet access and child on chain 56.","fail");
+  } finally { busy=false; controls(); }
+}
+async function call(path,options) {
+  const abort=new AbortController();
+  const timer=setTimeout(()=>abort.abort(),8000);
+  try {
+    const response=await fetch(host+path,{...options,signal:abort.signal,redirect:"error",cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+    const text=await response.text();
+    requireValue(text.length<65536,"Reply too long.");
+    return {http:response.status,body:JSON.parse(text)};
+  } finally { clearTimeout(timer); }
+}
+function age(p) { return Math.max(performance.now()-p.start,Date.now()-p.wall); }
+function validTime(a,server) {
+  requireValue(Number.isSafeInteger(server) && Math.abs(Date.now()-server)<=4000,"Check local clock.");
+  requireValue(a.end>server+900000 && a.end<=server+86400000,"Expiry out of range.");
+}
+async function refresh() {
+  const start=performance.now(),wall=Date.now();
+  const reply=await call("/fapi/v3/time",{method:"GET"});
+  const server=reply.body?.serverTime;
+  requireValue(reply.http===200 && !("code" in reply.body),"No Aster time.");
+  validTime(approved,server);
+  checkInputs();
+  const nonce=Math.max(previous+1,server*1000+crypto.getRandomValues(new Uint32Array(1))[0]%1000);
+  requireValue(Number.isSafeInteger(nonce) && nonce-server*1000<1000000,"Invalid nonce.");
+  previous=nonce;
+  const p={start,wall,server,nonce,data:typed(approved,nonce)};
+  requireValue(age(p)<=4000,"Slow Aster time response.");
+  live=p;
+  el("clock").textContent="Expiry "+new Date(approved.end).toISOString()+" · server-us "+server*1000+" · nonce-us "+nonce;
+  el("prompt").value=JSON.stringify(p.data,null,2);
+  el("preview").hidden=false;
+}
+async function build() {
+  if (busy || used || changed || !approved) return;
+  busy=true; live=null; el("confirm").checked=false; el("preview").hidden=true; el("clock").textContent=""; controls();
+  try {
+    await checkWallet(); await refresh();
+    status("Review the exact prompt and fixed scope before signing.");
+  } catch {
+    status("Prompt refused. Check the child, chain, clock and Aster time. Expiry must be over 15 minutes away and at most 24 hours away.","fail");
+  } finally { busy=false; controls(); }
+}
+async function register() {
+  if (used || busy || !live || !el("confirm").checked || changed) return;
+  used=true; busy=true; controls();
+  const key="AsterLatencyA:submitted:"+approved.signer;
+  try {
+    requireValue(!localStorage.getItem(key),"Already attempted.");
+    await checkWallet();
+    if (age(live)>4000) await refresh();
+    const p=live;
+    checkInputs();
+    requireValue(age(p)<=4000 && el("confirm").checked && el("prompt").value===JSON.stringify(typed(approved,p.nonce),null,2),"Review mismatch.");
+    status("Review the child wallet prompt now. Late signatures will be discarded.");
+    const sig=await wallet.request({method:"eth_signTypedData_v4",params:[approved.child,JSON.stringify(p.data)]});
+    requireValue(typeof sig==="string" && /^0x[0-9a-fA-F]{130}$/.test(sig),"Signature refused.");
+    await checkWallet();
+    requireValue(age(p)<9000 && Math.abs(Date.now()-p.server)<10000 && approved.end>p.server+age(p)+900000,"Expired.");
+    requireValue(!localStorage.getItem(key),"Already attempted.");
+    localStorage.setItem(key,"pending");
+    posting=true;
+    status("Registration sent once. Do not resubmit.");
+    const reply=await call("/fapi/v3/registerAndApproveAgent",{method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},body:p.data.message.msg+"&signature="+sig});
+    const display=JSON.stringify(reply.body,null,2).replace(/0x[0-9a-f]{64,}/gi,"[redacted]");
+    el("response").textContent="HTTP "+reply.http+"\n"+display;
+    el("response").hidden=false;
+    requireValue(reply.http===200 && reply.body?.code===200 && reply.body?.msg==="success","Registration not confirmed.");
+    localStorage.setItem(key,"accepted");
+    el("observed").value=JSON.stringify(scope(approved),null,2);
+    el("receipt").hidden=false;
+    status("Aster accepted the registration. Verify the active child scope and revocation control independently.","ok");
+  } catch {
+    status(posting ? "Registration uncertain or refused. Do not retry. Inspect the child’s active agents in Aster." :
+      "No request sent. Check for a previous attempt, changed wallet, rejection or expired prompt. Reconcile before trying again.","fail");
+  } finally { busy=false; controls(); }
+}
+function init() {
+  requireValue(window.top===window.self && !location.search,"Open directly without a query.");
+  const params=new URLSearchParams(location.hash.slice(1));
+  for (const [id,value] of params) {
+    requireValue(fields.includes(id) && params.getAll(id).length===1,"Invalid fragment.");
+    if(id==="end_ms") requireValue(/^[1-9][0-9]{12}$/.test(value),"Invalid expiry.");
+    else publicAddress(value);
+    el(id).value=value;
+  }
+  el("connect").onclick=connect; el("build").onclick=build; el("confirm").onchange=controls; el("sign").onclick=register;
+  controls();
+}
+try { init(); } catch { el("connect").disabled=true; status("Open directly with public fields only. Remove any query or malformed fragment.","fail"); }
+</script>
+</body>
+</html>
