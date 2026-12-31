@@ -141,7 +141,7 @@ async function call(path,options) {
 function age(p) { return Math.max(performance.now()-p.start,Date.now()-p.wall); }
 function validTime(a,server) {
   requireValue(Number.isSafeInteger(server) && Math.abs(Date.now()-server)<=4000,"Check local clock.");
-  requireValue(a.end>server+900000 && a.end<=server+86400000,"Expiry out of range.");
+  requireValue(a.end>server+86400000 && a.end<=server+90000000,"Expiry must be between 24h and 25h ahead (Aster requires >24h).");
 }
 async function refresh() {
   const start=performance.now(),wall=Date.now();
@@ -167,13 +167,13 @@ async function build() {
     await checkWallet(); await refresh();
     status("Review the exact prompt and fixed scope before signing.");
   } catch {
-    status("Prompt refused. Check the child, chain, clock and Aster time. Expiry must be over 15 minutes away and at most 24 hours away.","fail");
+    status("Prompt refused. Check the child, chain, clock and Aster time. Expiry must be between 24 and 25 hours ahead (Aster rejects <=24h).","fail");
   } finally { busy=false; controls(); }
 }
 async function register() {
   if (used || busy || !live || !el("confirm").checked || changed) return;
   used=true; busy=true; controls();
-  const key="AsterLatencyA:submitted:"+approved.signer;
+  const key="AsterLatencyA:submitted:"+approved.signer+":"+approved.end;
   try {
     requireValue(!localStorage.getItem(key),"Already attempted.");
     await checkWallet();
